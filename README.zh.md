@@ -47,11 +47,15 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 
 1. FarmersDelight API 现在是普通依赖，在 `settings.gradle.kts` 中声明为 `com.huidu.farmersdelight:farmersdelight-plugin:<version>`，有两条通道：
    * **本地检出（首选）**：把 FarmersDelight 仓库检出为**同级目录**（`../FarmersDelight`）。此时本项目是 Gradle 复合构建：`settings.gradle.kts` 把它 include 进来，`gradlew` 会构建它的 `:apiJar` 并用该产物替换上述坐标。无需拉取，可离线工作。
-   * **无本地检出**：同级目录不存在时，Gradle 退回到对 `https://github.com/IOVEYOUMC0/Farmersdelight-Plugin.git` 的 source dependency，按固定版本检出、就地构建并以同样方式解析。**这条通道需要网络。**
+   * **独立检出**：Gradle 获取固定的公开 FarmersDelight 源码修订，并构建相同的 API jar。安装 Git 与 JDK 21，联网运行 `./gradlew build` 即可。固定修订见 `settings.gradle.kts`，其中包含本模板调用的 1.0.4 API。
 
-   两条通道拿到的都是 api-only jar，**只含** `com.huidu.farmersdelight.api.**` —— 不含 FD 内部类、不是可运行插件；真正的 FarmersDelight 插件会在运行时提供实现。不再需要把 jar 放进 `libs/` 手工同步。
 2. `./gradlew build`（或 `shadowJar`）→ **`build/libs/fdaddontemplate-1.2.0.jar`**。
 3. 将该 jar 放入 `plugins/` 目录，与 FarmersDelight + CraftEngine 并列。本插件使用 `paper-plugin.yml`，其中的 `dependencies.server` 条目（`CraftEngine` 与 `FarmersDelight`，均为 `load: BEFORE`、`required: true`、`join-classpath: true`）负责加载顺序与类路径访问。
+
+### 进服验证配方发现
+
+在 FarmersDelight 配置中开启 `recipes.discovery.enabled`，执行 `/fd reload`，再以玩家身份运行
+`/fdaddon-discover`。命令会解锁附属配方书中的 `example_stew` 并打开该书。
 
 **用本地 CE 快照编译。** 26.10 / 26.11 等快照没有发布到 Maven，可以改为直接指向本地 CraftEngine 插件 jar：
 
@@ -65,7 +69,7 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 
 ### 附属自检（addonCheck）
 
-在 FarmersDelight 工作区内，模板会复用 FD 仓库的 `../FarmersDelight/tools/addon_testkit.py`：
+安装 Python 和 PyYAML 后，可运行模板自检。任务使用与 API 依赖相同的 FarmersDelight 源码检出：
 
 ```bash
 ./gradlew addonCheck
@@ -76,12 +80,6 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 - Java 源码中的 FarmersDelight 引用是否都留在 `com.huidu.farmersdelight.api.**`
 - `paper-plugin.yml` 是否声明 `FarmersDelight` 的 `required: true` 与 `join-classpath: true`
 - 是否使用 `apiVersion()` / `hasFeature()` 做能力门控
-
-独立复制模板时没有同级 FarmersDelight 检出，任务会明确失败；把 FD 的 `tools/addon_testkit.py` 一并复制过去后，可手动运行：
-
-```bash
-python ../FarmersDelight/tools/addon_testkit.py . --skip-build
-```
 
 需要真实启动验证时，用 smoke（源测试服只读，不会启动/修改它）：
 

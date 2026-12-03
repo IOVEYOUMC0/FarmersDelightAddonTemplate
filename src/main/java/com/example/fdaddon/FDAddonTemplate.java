@@ -203,6 +203,13 @@ public final class FDAddonTemplate extends JavaPlugin {
         // 1) Register your addon's recipe TYPE so its recipes can be shown in a recipe book. ExampleRecipeType
         //    also provides its OWN book layout (list/detail) — see showRecipes() to open it independently.
         FarmersDelightApi.get().registerRecipeType(new ExampleRecipeType());
+        registerCommand("fdaddon-discover", "Discover the example stew and open its recipe book", (source, args) -> {
+            if (source.getSender() instanceof Player player) {
+                recipeDiscovery(player);
+            } else {
+                source.getSender().sendMessage(Component.text("Run this command as a player."));
+            }
+        });
 
         // 2) Cooking-pot / cutting-board recipes need no code here: they live in this addon's CraftEngine
         //    pack under configuration/farmersdelight/, which CraftEngine hands to FarmersDelight once its
@@ -344,7 +351,7 @@ public final class FDAddonTemplate extends JavaPlugin {
         // Independent book: opens straight to YOUR type using the layouts ExampleRecipeType provides — never
         // a shared category menu with other addons. The RecipeFiller adds a "Fill" button; construct a fresh
         // one per open, bound to the station the book was opened from, so Fill/back target that station.
-        FarmersDelightApi.get().openRecipeBook(player, NS + ":example", new ExampleRecipeFiller());
+        FarmersDelightApi.get().openRecipeBook(player, ExampleRecipeType.TYPE_ID, new ExampleRecipeFiller());
         // Alternatives:
         //   openRecipeBook(player)                 -> FD's shared book, read-only (all registered types).
         //   openRecipeBook(player, filler)         -> shared book with a Fill button.
@@ -428,11 +435,13 @@ public final class FDAddonTemplate extends JavaPlugin {
 
     /** Recipe discovery (lock/unlock; off by default): unlock a recipe for a player or check its state. */
     public void recipeDiscovery(Player player) {
-        if (FarmersDelightRecipeDiscovery.isEnabled()) {
-            FarmersDelightRecipeDiscovery.unlock(player, NS + ":example", "example");
-            boolean known = FarmersDelightRecipeDiscovery.isUnlocked(player,
-                    FarmersDelightRecipeDiscovery.TYPE_COOKING_POT, "farmersdelight:beef_stew");
-            getLogger().fine("beef_stew unlocked=" + known);
+        if (!FarmersDelightRecipeDiscovery.isEnabled()) {
+            player.sendMessage(Component.text("Enable recipes.discovery.enabled in FarmersDelight first."));
+            return;
+        }
+        FarmersDelightRecipeDiscovery.unlock(player, ExampleRecipeType.TYPE_ID, ExampleRecipeType.STEW_ID);
+        if (FarmersDelightRecipeDiscovery.isUnlocked(player, ExampleRecipeType.TYPE_ID, ExampleRecipeType.STEW_ID)) {
+            showRecipes(player);
         }
     }
 

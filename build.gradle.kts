@@ -11,15 +11,9 @@ repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://repo.momirealms.net/releases/") // CraftEngine
-    mavenLocal {
-        content { includeGroup("com.huidu.farmersdelight") }
-    }
 }
 
-// The FarmersDelight api dependency is wired in settings.gradle.kts: it resolves to the sibling
-// ../FarmersDelight composite build when that checkout exists, and otherwise to a Gradle source
-// dependency on the git repository. Either way the coordinate is
-// com.huidu.farmersdelight:farmersdelight-plugin:<version>, added there as compileOnly + testImplementation.
+// settings.gradle.kts includes either the sibling FarmersDelight checkout or the pinned public source.
 // CraftEngine is resolved from Maven. Overridable so a compatibility check can build the same sources
 // against another release without editing this file:  gradlew build -PceVersion=26.8.2
 val ceVersion = providers.gradleProperty("ceVersion").getOrElse("26.9.1")
@@ -99,10 +93,8 @@ tasks.test {
 tasks.jar { enabled = false }
 tasks.build { dependsOn(tasks.shadowJar) }
 
-// Reuses the FarmersDelight tools/addon_testkit.py when this template is built inside the FD
-// workspace. Standalone copies can run the same script manually (see README); the task fails
-// loudly instead of silently skipping when the testkit is missing.
-val addonTestkit = file("../FarmersDelight/tools/addon_testkit.py")
+// Use the same FarmersDelight checkout for the API and the addon validation script.
+val addonTestkit = (extra["farmersDelightSource"] as File).resolve("tools/addon_testkit.py")
 tasks.register<Exec>("addonCheck") {
     group = "verification"
     description = "Run the FarmersDelight addon boundary/template checks"

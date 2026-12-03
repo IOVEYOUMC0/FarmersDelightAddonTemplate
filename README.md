@@ -56,20 +56,20 @@ inside `com.huidu.farmersdelight.api.**` is the boundary itself, not renamed cla
    * **Local checkout (preferred).** Check out the FarmersDelight repository as a **sibling** directory
      (`../FarmersDelight`). The project is then a Gradle composite build: `settings.gradle.kts` includes
      it, so `gradlew` builds its `:apiJar` and substitutes it for the coordinate. No fetch, works offline.
-   * **No checkout.** Without that sibling, Gradle falls back to a source dependency on
-     `https://github.com/IOVEYOUMC0/Farmersdelight-Plugin.git`, checked out at the pinned version, built in
-     place and resolved the same way. **This channel needs network access and a published version tag.**
-   * **No checkout, no tag yet.** Run `FarmersDelight/gradlew publishToMavenLocal` once and this build
-     resolves the api jar from `~/.m2`; `settings.gradle.kts` skips the Git source-dependency repository
-     when that local jar exists. This is the bootstrap path while the pinned tag is not published.
+   * **Standalone checkout.** Gradle fetches a pinned public FarmersDelight source revision and builds the same
+     API jar. To start, install Git and JDK 21 and run `./gradlew build` with network access. The public
+     revision provides the 1.0.4 APIs used here and is pinned in `settings.gradle.kts`.
 
-   Either way the artifact is the api-only jar: it contains ONLY `com.huidu.farmersdelight.api.**` — no FD
-   internals, not a runnable plugin — and the real FarmersDelight plugin provides the implementation at
-   runtime. Nothing has to be vendored under `libs/` any more.
 2. `./gradlew build` (or `shadowJar`) → **`build/libs/fdaddontemplate-1.2.0.jar`**.
 3. Drop the jar in `plugins/` next to FarmersDelight + CraftEngine. This plugin uses `paper-plugin.yml`, whose
    `dependencies.server` entries (`CraftEngine` and `FarmersDelight`, both `load: BEFORE`, `required: true`,
    `join-classpath: true`) ensure load order and classpath access.
+
+### Verify recipe discovery in game
+
+Enable `recipes.discovery.enabled` in FarmersDelight, run `/fd reload`, then run
+`/fdaddon-discover` as a player. The command unlocks `example_stew` in the example addon's recipe
+book and opens that book.
 
 **Compiling against a CraftEngine snapshot.** 26.10 and 26.11 snapshots are not published to Maven, so point
 the build at a local CraftEngine plugin jar instead of the `ceVersion` artifacts:
@@ -566,7 +566,7 @@ package is internal to the plugin and may change.
 
 This template ships the **GNU Affero General Public License v3.0** (`LICENSE`), the same licence as the
 FarmersDelight plugin it builds against, and the FarmersDelight api artifact it compiles against (built from
-the sibling checkout, or fetched as a Gradle source dependency from that same repository) is distributed
+the sibling checkout, or a pinned public revision of that same repository) is distributed
 under that licence too.
 
 AGPL-3.0 is strongly copyleft: an addon that links against the FarmersDelight API must itself be released

@@ -1,57 +1,63 @@
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
+
 rootProject.name = "fdaddontemplate"
 
-// The FarmersDelight API dependency (com.huidu.farmersdelight:farmersdelight-plugin) has two channels.
-//
-// 1. Local checkout (preferred). When ../FarmersDelight exists the build is a Gradle composite build:
-//    :apiJar is built from that checkout and substituted for the coordinate below. No fetch, works
-//    offline, and an api change is picked up immediately.
-// 2. No checkout. Gradle falls back to a source dependency on the git repository, checks out the pinned
-//    version, builds its api jar and resolves the same coordinate from there. That channel needs network.
-//
-// Both channels hand over the same artifact: the api-only jar (com/huidu/farmersdelight/api/**).
-// Keep the pinned version in step with the version the addon is written against.
-val farmersDelightApiVersion = "1.0.4"
-val farmersDelightRepo = "https://github.com/IOVEYOUMC0/Farmersdelight-Plugin.git"
 val farmersDelightCheckout = file("../FarmersDelight")
+val farmersDelightCoordinate = "com.huidu.farmersdelight:farmersdelight-plugin:1.0.4"
+val farmersDelightRepository = "https://github.com/IOVEYOUMC0/Farmersdelight-Plugin.git"
+// This public revision contains the compat-ce, rule and lifecycle APIs used by the examples.
+val farmersDelightRevision = "ad7a5a927638cab343fa1e1b6026b1e8bbb33c03"
 
-val localApiJar = File(System.getProperty("user.home"),
-        ".m2/repository/com/huidu/farmersdelight/farmersdelight-plugin/$farmersDelightApiVersion/"
-                + "farmersdelight-plugin-$farmersDelightApiVersion.jar")
-
-// The Git source-dependency repository takes precedence over mavenLocal, so only register it when neither
-// the sibling checkout nor a locally published 1.0.4 api jar exists. A workspace that ran
-// `FarmersDelight/gradlew publishToMavenLocal` therefore resolves from ~/.m2 even before the 1.0.4 tag is
-// pushed; a truly standalone checkout still uses the source-dependency channel.
-if (!farmersDelightCheckout.isDirectory && !localApiJar.isFile) {
-    sourceControl {
-        gitRepository(uri(farmersDelightRepo)) {
-            producesModule("com.huidu.farmersdelight:farmersdelight-plugin")
-        }
+fun git(directory: File, vararg args: String, ignoreFailure: Boolean = false): String {
+    val result = providers.exec {
+        workingDir(directory)
+        commandLine("git", *args)
+        isIgnoreExitValue = true
     }
+    val output = result.standardOutput.asText.get().trim()
+    if (result.result.get().exitValue == 0) return output
+    if (ignoreFailure) return ""
+    error("Could not retrieve the FarmersDelight API source: " + result.standardError.asText.get().trim())
 }
 
-if (farmersDelightCheckout.isDirectory) {
-    includeBuild(farmersDelightCheckout) {
-        name = "farmersdelight-plugin"
+val apiCheckout = if (farmersDelightCheckout.resolve("settings.gradle.kts").isFile) {
+    farmersDelightCheckout
+} else {
+    val sources = file(".gradle/farmersdelight-source")
+    val checkout = sources.resolve(farmersDelightRevision)
+    checkout.mkdirs()
+    FileChannel.open(sources.resolve("checkout.lock").toPath(),
+        StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
+        channel.lock().use {
+            val checkedOut = checkout.resolve(".git").isDirectory &&
+                checkout.resolve("settings.gradle.kts").isFile &&
+                git(checkout, "rev-parse", "HEAD", ignoreFailure = true) == farmersDelightRevision
+            if (!checkedOut) {
+                check(!gradle.startParameter.isOffline) {
+                    "The FarmersDelight API source is missing. Run the build online once to fetch it."
+                }
+                git(checkout, "init", "--quiet")
+                git(checkout, "-c", "http.version=HTTP/1.1", "fetch", "--quiet", "--depth=1",
+                    farmersDelightRepository, farmersDelightRevision)
+                check(git(checkout, "rev-parse", "FETCH_HEAD") == farmersDelightRevision)
+                git(checkout, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+            }
+        }
+    }
+    checkout
+}
+
+includeBuild(apiCheckout) {
+    name = "farmersdelight-plugin"
+    dependencySubstitution {
+        substitute(module("com.huidu.farmersdelight:farmersdelight-plugin")).using(project(":"))
     }
 }
 
 gradle.beforeProject {
-    // Fallback for a workspace without the sibling checkout: publish the api once with
-    // `FarmersDelight/gradlew publishToMavenLocal`, then this repository resolves 1.0.4 from ~/.m2.
-    // The git source-dependency channel still needs a published tag, so mavenLocal keeps local builds
-    // deterministic before that tag exists.
-    repositories.mavenLocal {
-        content { includeGroup("com.huidu.farmersdelight") }
-    }
-    // The dependency has to be added after this project's build script has been evaluated: only then is
-    // the java plugin applied and its `compileOnly` / `testImplementation` configurations present.
+    extensions.extraProperties.set("farmersDelightSource", apiCheckout)
     afterEvaluate {
-        if (configurations.findByName("compileOnly") != null) {
-            dependencies.add("compileOnly", "com.huidu.farmersdelight:farmersdelight-plugin:$farmersDelightApiVersion")
-        }
-        if (configurations.findByName("testImplementation") != null) {
-            dependencies.add("testImplementation", "com.huidu.farmersdelight:farmersdelight-plugin:$farmersDelightApiVersion")
-        }
+        dependencies.add("compileOnly", farmersDelightCoordinate)
     }
 }

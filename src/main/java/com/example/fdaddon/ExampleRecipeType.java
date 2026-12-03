@@ -34,12 +34,15 @@ import java.util.Map;
  */
 public final class ExampleRecipeType implements RecipeType {
 
+    static final String TYPE_ID = "fdaddon:example";
+    static final String STEW_ID = "example_stew";
+
     // A single stable editor instance so its in-memory drafts persist across editor opens.
     private final ExampleRecipeEditor editor = new ExampleRecipeEditor();
 
     @Override
     public String id() {
-        return "fdaddon:example";
+        return TYPE_ID;
     }
 
     @Override
@@ -115,7 +118,7 @@ public final class ExampleRecipeType implements RecipeType {
     private static final class ExampleViewableRecipe implements ViewableRecipe {
         @Override
         public String id() {
-            return "example_stew";
+            return STEW_ID;
         }
 
         @Override
@@ -153,7 +156,7 @@ public final class ExampleRecipeType implements RecipeType {
             // Make the 'tool' detail slot clickable: clicking it opens another recipe's detail page. A real
             // addon points this at the recipe that PRODUCES that item; here it self-references for the demo.
             // A role absent from this map (the default empty map) is simply not clickable.
-            return Map.of("tool", new JumpTarget("fdaddon:example", "example_stew"));
+            return Map.of("tool", new JumpTarget(TYPE_ID, STEW_ID));
         }
     }
 
