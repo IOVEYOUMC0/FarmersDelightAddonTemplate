@@ -5,6 +5,14 @@ templates:
     model: ${__NAMESPACE__}:item/${__ID__}
 
 items:
+  fdaddon:cherry_tomato:
+    material: red_dye
+    data:
+      item-name: <!i><l10n:item.fdaddon.cherry_tomato>
+    settings:
+      tags:
+        - c:crops/tomato
+
   fdaddon:example_jerky:
     template: fdaddon:food_template
     data:

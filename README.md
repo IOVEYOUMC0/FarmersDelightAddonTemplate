@@ -71,6 +71,19 @@ Enable `recipes.discovery.enabled` in FarmersDelight, run `/fd reload`, then run
 `/fdaddon-discover` as a player. The command unlocks `example_stew` in the example addon's recipe
 book and opens that book.
 
+To verify obtain-by-tag on a FarmersDelight build that supports `discover-on-tags`, leave
+`recipes.discovery.unlock-on-obtain` enabled. The example pack's `fdaddon:cherry_tomato` declares
+`c:crops/tomato`. Use a player who has yet to discover tomato sauce. Spawn two cherry tomatoes
+with `/ce give <player> fdaddon:cherry_tomato 2`, drop them, and pick them up. The first pickup
+unlocks tomato sauce in `/fd recipes`. Repeating the pickup emits no second unlock message.
+Cook the two tomatoes over a heat source and use a bowl to serve the sauce.
+
+On an existing server, add `discover-on-tags: ["c:crops/tomato"]` to the `tomato_sauce` entry
+in `plugins/FarmersDelight/recipes/cooking_pot_recipes.yml`, then run `/fd reload`. Fresh
+installs of the updated FarmersDelight include this field. Set a recipe's own
+`discover-on-tags` list to choose its pickup tags. A tag used only under `ingredients` still
+controls cooking without adding a pickup trigger.
+
 **Compiling against a CraftEngine snapshot.** 26.10 and 26.11 snapshots are not published to Maven, so point
 the build at a local CraftEngine plugin jar instead of the `ceVersion` artifacts:
 

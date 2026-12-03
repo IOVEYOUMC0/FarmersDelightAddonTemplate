@@ -57,6 +57,16 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 在 FarmersDelight 配置中开启 `recipes.discovery.enabled`，执行 `/fd reload`，再以玩家身份运行
 `/fdaddon-discover`。命令会解锁附属配方书中的 `example_stew` 并打开该书。
 
+验证标签触发时，使用支持 `discover-on-tags` 的 FarmersDelight，并开启
+`recipes.discovery.unlock-on-obtain`。附属包中的 `fdaddon:cherry_tomato` 声明了
+`c:crops/tomato`。用尚未解锁番茄酱的玩家测试，通过 `/ce give <玩家> fdaddon:cherry_tomato 2`
+拿到两个樱桃番茄，丢到地上再拾取。首次拾取会解锁番茄酱，可在 `/fd recipes` 查看。重复拾取
+只保留原有解锁记录。把两个樱桃番茄放进有热源的厨锅，用碗取出番茄酱。
+
+已有服务器需要在 `plugins/FarmersDelight/recipes/cooking_pot_recipes.yml` 的 `tomato_sauce` 条目下
+加入 `discover-on-tags: ["c:crops/tomato"]`，再执行 `/fd reload`。更新版主插件首次安装时已包含该字段。
+其他配方可通过自己的 `discover-on-tags` 列表选择触发发现的标签。只写在 `ingredients` 下的标签继续用于加工匹配。
+
 **用本地 CE 快照编译。** 26.10 / 26.11 等快照没有发布到 Maven，可以改为直接指向本地 CraftEngine 插件 jar：
 
 ```bash

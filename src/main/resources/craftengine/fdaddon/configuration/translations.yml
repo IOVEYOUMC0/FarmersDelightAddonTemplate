@@ -1,2 +1,5 @@
 translations:
-  {}
+  en:
+    item.fdaddon.cherry_tomato: "Cherry Tomato"
+  zh_cn:
+    item.fdaddon.cherry_tomato: "樱桃番茄"
