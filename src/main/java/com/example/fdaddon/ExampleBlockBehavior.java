@@ -1,6 +1,7 @@
 package com.example.fdaddon;
 
 import com.example.fdaddon.util.AddonLang;
+import com.huidu.farmersdelight.api.FarmersDelightApi;
 import com.huidu.farmersdelight.api.compat.ce.CraftEngineBlockAccess;
 import com.huidu.farmersdelight.api.util.ProtectionCompat;
 import net.momirealms.craftengine.core.block.BlockDefinition;
@@ -16,6 +17,8 @@ import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.CEWorld;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 /**
@@ -74,17 +77,23 @@ public final class ExampleBlockBehavior extends BlockBehavior implements EntityB
         if (player == null) {
             return InteractionResult.PASS;
         }
+        FarmersDelightApi api = FarmersDelightApi.get();
+        if (api == null || !api.isOwnedByCurrentRegion(player)) {
+            return InteractionResult.PASS;
+        }
         // Region protection: CraftEngine fake blocks bypass the vanilla interact events the land plugins
         // listen to, so gate here like FD's own stations do. ProtectionCompat checks the addon's WorldGuard
         // StateFlag (FDAddonTemplate.EXAMPLE_FLAG) plus every AntiGriefLib-backed land plugin.
         BlockPos pos = context.getClickedPos();
-        if (!ProtectionCompat.canUse(player,
-                player.getWorld().getBlockAt(pos.x(), pos.y(), pos.z()), FDAddonTemplate.EXAMPLE_FLAG)) {
+        World world = player.getWorld();
+        Location location = new Location(world, pos.x(), pos.y(), pos.z());
+        if (!api.isOwnedByCurrentRegion(location)
+                || !ProtectionCompat.canUse(player, location, FDAddonTemplate.EXAMPLE_FLAG)) {
             return InteractionResult.PASS;
         }
         // Resolve this behavior's controller at the clicked position. Per-block state never
         // lives on this singleton behavior — it lives in (and persists with) the block entity.
-        CEWorld ceWorld = CraftEngineBlockAccess.getCEWorld(player.getWorld());
+        CEWorld ceWorld = CraftEngineBlockAccess.getCEWorld(world);
         if (ceWorld == null) {
             return InteractionResult.PASS;
         }

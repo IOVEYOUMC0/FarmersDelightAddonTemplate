@@ -22,7 +22,6 @@ import com.huidu.farmersdelight.api.FarmersDelightApi;
 import com.huidu.farmersdelight.api.block.CookingPotSnapshot;
 import com.huidu.farmersdelight.api.block.FarmersDelightBlocks;
 import com.huidu.farmersdelight.api.buff.CustomBuffRegistry;
-import com.huidu.farmersdelight.api.util.DebugToolRegistry;
 import com.huidu.farmersdelight.api.util.PluginManagerGuard;
 import com.huidu.farmersdelight.api.util.ProtectionCompat;
 import com.huidu.farmersdelight.api.advancement.FarmersDelightAdvancements;
@@ -89,7 +88,8 @@ public final class FDAddonTemplate extends JavaPlugin {
     public static final String CONTAINER_FLAG = NS + "-example-container";
 
     private ApiTask heartbeat;
-    private final ExampleConfigBootstrap configBootstrap = new ExampleConfigBootstrap(this);
+    private ExampleConfigBootstrap configBootstrap;
+    private ExampleDebugExtension debugExtension;
     private final ExampleFoodEffectRegistrar foodEffects = new ExampleFoodEffectRegistrar();
     private final ExampleCustomBuff exampleBuff = new ExampleCustomBuff();
     private ExampleItemDisplayManager displays;
@@ -101,11 +101,12 @@ public final class FDAddonTemplate extends JavaPlugin {
         // This is the first FD-dependent statement in the addon. A copied template may run beside an FD build
         // older than api revision 4 / compat-ce; probe first so the direct api.compat.ce references below never
         // throw NoClassDefFoundError before onEnable has a chance to disable cleanly.
-        if (!TemplateApiProbe.supportsCompatCe()) {
-            getLogger().warning("FarmersDelight api revision >= 4 with compat-ce is required; "
+        if (!TemplateApiProbe.supportsRequiredApi()) {
+            getLogger().warning("FarmersDelight api revision >= 4 with compat-ce and item-delivery-receipts is required; "
                     + "this addon will be disabled in onEnable.");
             return;
         }
+        configBootstrap = new ExampleConfigBootstrap(this);
         // Register the custom block behavior with CraftEngine BEFORE it parses blocks.yml, which references
         // the behavior by id: CraftEngine resolves that id while it reads the file, so a registration made
         // later never reaches that parse. ContentRegistration registers into the same registry, rejects an
@@ -124,8 +125,9 @@ public final class FDAddonTemplate extends JavaPlugin {
         }
         // Copy this addon's bundled CraftEngine resources into plugins/CraftEngine/resources/<namespace>/
         // (install-if-missing). Do this in onLoad so the files exist before CraftEngine scans them.
-        CraftEngineResources.release(this, NS,
-                getConfig().getBoolean("craftengine-resources.auto-completion", true));
+        if (getConfig().getBoolean("craftengine-resources.auto-completion", true)) {
+            CraftEngineResources.release(this, NS);
+        }
 
         // Register a WorldGuard StateFlag so admins can gate your custom block per region. FD's
         // ProtectionCompat maps it across FD's flags plus every AntiGriefLib-backed land plugin, so the
@@ -142,6 +144,10 @@ public final class FDAddonTemplate extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        if (configBootstrap == null) {
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         if (System.getProperty(RELOAD_GUARD_PROPERTY) != null) {
             getLogger().severe("==================================================================");
             getLogger().severe(" PLEASE DO NOT /reload OR HOT-DISABLE this addon.");
@@ -156,8 +162,8 @@ public final class FDAddonTemplate extends JavaPlugin {
 
         // onLoad skipped all FD-dependent registration when the runtime API was too old. Disable cleanly here
         // before AddonLanguage/config bootstrap touch any api class that an old FD does not have.
-        if (!TemplateApiProbe.supportsCompatCe()) {
-            getLogger().severe("FarmersDelight api revision >= 4 with compat-ce is required; disabling this addon.");
+        if (!TemplateApiProbe.supportsRequiredApi()) {
+            getLogger().severe("FarmersDelight api revision >= 4 with compat-ce and item-delivery-receipts is required; disabling this addon.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -238,7 +244,10 @@ public final class FDAddonTemplate extends JavaPlugin {
         // 6) /fd debugtools integration: lets admins mass-place / mass-activate / status / undo this
         //    addon's blocks through FD's existing debug command. Safe to register even on a non-debug
         //    FD build (the registry is dormant and the methods are never called).
-        DebugToolRegistry.register(new ExampleDebugExtension());
+        var extension = new ExampleDebugExtension();
+        if (TemplateApiProbe.registerDebugExtension(extension)) {
+            debugExtension = extension;
+        }
 
         // 7) Custom buff + boss bar: register a persistent addon buff so FD's milk-cure listener and its
         //    join/quit persistence lifecycle drive it, then push its readout to FD's boss-bar channel each
@@ -285,13 +294,14 @@ public final class FDAddonTemplate extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (configBootstrap == null) return;
         if (heartbeat != null) {
             heartbeat.cancel();
         }
         if (buffBossbarTask != null) {
             buffBossbarTask.cancel();
         }
-        if (TemplateApiProbe.supportsCompatCe() && FarmersDelightApi.get().isAvailable()) {
+        if (TemplateApiProbe.supportsRequiredApi() && FarmersDelightApi.get().isAvailable()) {
             // Clean up what you registered. ContentRegistration/Language/namespace are held by FD's class
             // loader; without these calls a disabled addon keeps its plugin/class loader reachable and a later
             // FD reload can replay stale content factories.
@@ -309,7 +319,8 @@ public final class FDAddonTemplate extends JavaPlugin {
             RecipeConditions.unregister(ExampleRecipeCondition.ID);
             StationRules.unregister(ExampleStationRule.ID);
         }
-        DebugToolRegistry.unregister("example_block");
+        TemplateApiProbe.unregisterDebugExtension(debugExtension);
+        debugExtension = null;
     }
 
     /**

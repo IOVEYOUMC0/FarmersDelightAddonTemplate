@@ -3,7 +3,7 @@ cooking_recipes:
     ingredients:
       - "minecraft:carrot"
       - "minecraft:potato"
-      - "#minecraft:rabbit"
+      - "minecraft:cooked_rabbit"
     container: "minecraft:bowl"
     result: "minecraft:rabbit_stew"
     experience: 1.0

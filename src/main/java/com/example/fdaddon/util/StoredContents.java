@@ -85,8 +85,9 @@ public final class StoredContents {
      * Drops every slot, clearing only the stacks that the world confirmed. Returns true when the container is
      * empty afterwards; false means at least one stack is still stored and the caller must not delete the block.
      */
-    public synchronized boolean dropAll(World world, Location at) {
+    public synchronized DropResult dropAllWithResult(World world, Location at) {
         boolean allDelivered = true;
+        boolean changed = false;
         for (int index = 0; index < slots.length; index++) {
             ItemStack stack = slots[index];
             if (isEmpty(stack)) {
@@ -94,12 +95,19 @@ public final class StoredContents {
             }
             if (DropSafety.spawnVerified(world, at, stack)) {
                 slots[index] = null;
+                changed = true;
             } else {
                 allDelivered = false;
             }
         }
-        return allDelivered;
+        return new DropResult(allDelivered, changed);
     }
+
+    public synchronized boolean dropAll(World world, Location at) {
+        return dropAllWithResult(world, at).allDelivered();
+    }
+
+    public record DropResult(boolean allDelivered, boolean changed) { }
 
     /** Copies of the stacks still stored, for a recovery archive. */
     public synchronized List<ItemStack> remaining() {

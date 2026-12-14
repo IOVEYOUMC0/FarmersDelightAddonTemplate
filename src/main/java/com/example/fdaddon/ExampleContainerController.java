@@ -17,7 +17,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.function.BiFunction;
 import java.util.logging.Level;
 
 /**
@@ -28,8 +28,11 @@ public final class ExampleContainerController extends BlockEntityController {
 
     public static final int SLOT_COUNT = 2;
     private static final String SLOT_KEY = "slot_";
+    private static final String DATA_VERSION = "item_data_version";
 
     private final StoredContents contents = new StoredContents(SLOT_COUNT);
+    private final CompoundTag[] unreadable = new CompoundTag[SLOT_COUNT];
+    private final int[] unreadableVersions = new int[SLOT_COUNT];
 
     public ExampleContainerController(BlockEntity blockEntity) {
         super(blockEntity);
@@ -37,11 +40,14 @@ public final class ExampleContainerController extends BlockEntityController {
 
     /** Stores one item of the given stack; false when the container is full. */
     public boolean store(ItemStack stack) {
-        boolean stored = contents.store(stack);
-        if (stored) {
-            markChanged();
+        synchronized (contents) {
+            if (java.util.Arrays.stream(unreadable).anyMatch(java.util.Objects::nonNull)) return false;
+            boolean stored = contents.store(stack);
+            if (stored) {
+                markChanged();
+            }
+            return stored;
         }
-        return stored;
     }
 
     /** Removes one stored item; null when the container is empty. */
@@ -51,6 +57,13 @@ public final class ExampleContainerController extends BlockEntityController {
             markChanged();
         }
         return taken;
+    }
+
+    public boolean restore(ItemStack item) {
+        if (item == null || item.isEmpty()) return true;
+        boolean restored = contents.store(item.clone());
+        if (restored) markChanged();
+        return restored;
     }
 
     public boolean isEmpty() {
@@ -66,11 +79,13 @@ public final class ExampleContainerController extends BlockEntityController {
         if (world == null) {
             return false;
         }
-        boolean allDelivered = contents.dropAll(world, centre(world));
-        if (allDelivered) {
-            markChanged();
+        synchronized (contents) {
+            StoredContents.DropResult result = contents.dropAllWithResult(world, centre(world));
+            if (result.changed()) {
+                markChanged();
+            }
+            return result.allDelivered() && java.util.Arrays.stream(unreadable).allMatch(java.util.Objects::isNull);
         }
-        return allDelivered;
     }
 
     @Override
@@ -84,8 +99,18 @@ public final class ExampleContainerController extends BlockEntityController {
 
     @Override
     public void saveCustomData(CompoundTag data) {
+        saveContents(data, VersionHelper.WORLD_VERSION);
+    }
+
+    void saveContents(CompoundTag data, int currentVersion) {
         synchronized (contents) {
+            data.putInt(DATA_VERSION, currentVersion);
             for (int slot = 0; slot < SLOT_COUNT; slot++) {
+                if (unreadable[slot] != null) {
+                    data.put(SLOT_KEY + slot, unreadable[slot].copy());
+                    data.putInt(DATA_VERSION + "_" + slot, unreadableVersions[slot]);
+                    continue;
+                }
                 ItemStack stack = contents.get(slot);
                 if (stack == null) {
                     continue;
@@ -100,29 +125,36 @@ public final class ExampleContainerController extends BlockEntityController {
 
     @Override
     public void loadCustomData(CompoundTag data) {
+        loadContents(data, VersionHelper.WORLD_VERSION, ItemStackUtils::parseBukkitItem);
+    }
+
+    void loadContents(CompoundTag data, int currentVersion, BiFunction<CompoundTag, Integer, ItemStack> decoder) {
         synchronized (contents) {
             for (int slot = 0; slot < SLOT_COUNT; slot++) {
+                unreadable[slot] = null;
+                contents.set(slot, null);
                 CompoundTag itemTag = data.getCompound(SLOT_KEY + slot);
                 if (itemTag == null || itemTag.isEmpty()) {
                     continue;
                 }
+                int version = data.getInt(DATA_VERSION + "_" + slot,
+                        data.getInt(DATA_VERSION, currentVersion));
                 try {
-                    ItemStack stack = ItemStackUtils.parseBukkitItem(itemTag, VersionHelper.WORLD_VERSION);
+                    ItemStack stack = decoder.apply(itemTag.copy(), version);
                     if (stack != null && !stack.isEmpty()) {
                         contents.set(slot, stack);
+                        continue;
                     }
-                } catch (RuntimeException unreadable) {
-                    // A stack this server cannot parse must not stop the rest of the block entity from loading.
+                } catch (RuntimeException | LinkageError failure) {
+                    // Preserve the original payload for a future load.
                 }
+                unreadable[slot] = itemTag.copy();
+                unreadableVersions[slot] = version;
             }
         }
     }
 
     private void archiveUndelivered() {
-        List<ItemStack> remaining = contents.remaining();
-        if (remaining.isEmpty()) {
-            return;
-        }
         World world = CraftEngineBlockAccess.getBukkitWorld(this.blockEntity);
         if (world == null) {
             return;
@@ -136,14 +168,8 @@ public final class ExampleContainerController extends BlockEntityController {
         }
         try {
             CompoundTag data = new CompoundTag();
-            int index = 0;
-            for (ItemStack stack : remaining) {
-                CompoundTag itemTag = ItemStackUtils.saveBukkitItemAsTag(stack);
-                if (itemTag != null) {
-                    data.put(SLOT_KEY + (index++), itemTag);
-                }
-            }
-            if (data.isEmpty()) {
+            saveCustomData(data);
+            if (data.keySet().stream().noneMatch(key -> key.startsWith(SLOT_KEY))) {
                 return;
             }
             Path file = DropRecoveryArchive.write(

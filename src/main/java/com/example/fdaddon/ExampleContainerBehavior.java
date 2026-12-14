@@ -1,8 +1,8 @@
 package com.example.fdaddon;
 
 import com.example.fdaddon.util.AddonLang;
+import com.huidu.farmersdelight.api.FarmersDelightApi;
 import com.huidu.farmersdelight.api.compat.ce.CraftEngineBlockAccess;
-import com.huidu.farmersdelight.api.util.ItemDelivery;
 import com.huidu.farmersdelight.api.util.ProtectionCompat;
 import net.momirealms.craftengine.core.block.BlockDefinition;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -17,6 +17,8 @@ import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.core.world.CEWorld;
 import net.momirealms.craftengine.core.world.context.UseOnContext;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -64,12 +66,18 @@ public final class ExampleContainerBehavior extends BlockBehavior implements Ent
         if (player == null) {
             return InteractionResult.PASS;
         }
-        BlockPos pos = context.getClickedPos();
-        if (!ProtectionCompat.canUse(player,
-                player.getWorld().getBlockAt(pos.x(), pos.y(), pos.z()), FDAddonTemplate.CONTAINER_FLAG)) {
+        FarmersDelightApi api = FarmersDelightApi.get();
+        if (api == null || !api.isOwnedByCurrentRegion(player)) {
             return InteractionResult.PASS;
         }
-        CEWorld ceWorld = CraftEngineBlockAccess.getCEWorld(player.getWorld());
+        BlockPos pos = context.getClickedPos();
+        World world = player.getWorld();
+        Location location = new Location(world, pos.x(), pos.y(), pos.z());
+        if (!api.isOwnedByCurrentRegion(location)
+                || !ProtectionCompat.canUse(player, location, FDAddonTemplate.CONTAINER_FLAG)) {
+            return InteractionResult.PASS;
+        }
+        CEWorld ceWorld = CraftEngineBlockAccess.getCEWorld(world);
         if (ceWorld == null) {
             return InteractionResult.PASS;
         }
@@ -110,8 +118,15 @@ public final class ExampleContainerBehavior extends BlockBehavior implements Ent
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
         if (taken[0] != null) {
-            // Verified hand-back: ItemDelivery checks the inventory-overflow drop instead of assuming it worked.
-            ItemDelivery.giveOrDrop(player, taken[0]);
+            if (!TemplateApiProbe.tryGiveOrDrop(player, null, taken[0])) {
+                blockEntity.controller.let(ExampleContainerController.class, this.controllerId, controller -> {
+                    if (!controller.restore(taken[0])) {
+                        Bukkit.getLogger().severe("Could not restore a container item after refused delivery at "
+                                + location + ". Manual recovery is required.");
+                    }
+                });
+                return InteractionResult.SUCCESS_AND_CANCEL;
+            }
             player.sendMessage(AddonLang.get("fdaddon.example_container_taken"));
             return InteractionResult.SUCCESS_AND_CANCEL;
         }

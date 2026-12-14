@@ -58,12 +58,16 @@ inside `com.huidu.farmersdelight.api.**` is the boundary itself, not renamed cla
      it, so `gradlew` builds its `:apiJar` and substitutes it for the coordinate. No fetch, works offline.
    * **Standalone checkout.** Gradle fetches a pinned public FarmersDelight source revision and builds the same
      API jar. To start, install Git and JDK 21 and run `./gradlew build` with network access. The public
-     revision provides the 1.0.4 APIs used here and is pinned in `settings.gradle.kts`.
+     revision provides the compile-time API and is pinned in `settings.gradle.kts`.
 
 2. `./gradlew build` (or `shadowJar`) → **`build/libs/fdaddontemplate-1.2.0.jar`**.
 3. Drop the jar in `plugins/` next to FarmersDelight + CraftEngine. This plugin uses `paper-plugin.yml`, whose
    `dependencies.server` entries (`CraftEngine` and `FarmersDelight`, both `load: BEFORE`, `required: true`,
    `join-classpath: true`) ensure load order and classpath access.
+
+The standalone build checks compilation against the public pin. Running the addon requires an FD build
+with API revision 4 or newer and both the `compat-ce` and `item-delivery-receipts` features. The template
+skips registration and disables itself when the runtime lacks these capabilities.
 
 ### Verify recipe discovery in game
 
@@ -97,7 +101,7 @@ The plugin jar already contains the bukkit and core classes, so it replaces both
 still selects a Maven release for ordinary builds. Inside the FarmersDelight workspace the property also reaches
 the sibling FarmersDelight composite build, which needs `-PceLibraries` as well (as shown above).
 
-Current API/build checks: [verification](docs/verification-template-2026-11-28.md).
+See the [current verification record](docs/verification-template-2026-12-15.md) for build and server checks and the [December 13 record](docs/verification-template-2026-12-13.md) for the earlier container tests.
 
 ## `FarmersDelightApi` reference
 
@@ -170,6 +174,8 @@ Helper + event classes (also under `api.**`):
 - `api.buff.*` — `CustomBuff` + `CustomBuffRegistry` + `BuffBossbar`: a persistent addon buff that FD's
   milk-cure listener and its join/quit persistence lifecycle drive, with a per-player boss-bar readout on
   FD's channel. See `buff/ExampleCustomBuff` + `buff/ExampleBuffBossbar`.
+  The example uses the pinned revision's default buff display. It does not override `display()`, since that
+  revision predates `BuffDisplaySettings` and the `buff-display-metadata` feature.
 - **Packet item displays** — `FarmersDelightApi.createItemDisplay` / `updateItemDisplay` / `removeItemDisplay`:
   floating items shown to nearby players with no real entity. Keep the returned int handles, recreate on
   chunk load, and report them on `FarmersDelightCollectLiveDisplaysEvent` so `/fd cleanup` keeps them. See
@@ -511,8 +517,8 @@ compatibility; optional newer APIs need version checks and a fallback. Paper 1.2
    stored stack after it returns true. On a break path, keep the undelivered stacks and cancel the break; on a
    removal path that cannot be vetoed (explosion, another plugin replacing the block), persist the remaining
    stacks to a recovery file — FD's `StationDropRecovery` / `DropRecoveryArchive` are the reference
-   implementations. For handing a stack to a player, use FD's `ItemDelivery.giveOrDrop`, which already verifies
-   the overflow drop. Never clear a container before its contents are confirmed in the world.
+   implementations. For handing a stack to a player, use FD's `ItemDelivery.tryGiveOrDrop`. It restores the
+   player's inventory if an overflow drop is refused, so restore the source stack when it returns false.
 5. **Container example** — `fdaddon:example_container` in `blocks.yml`, with
    [`ExampleContainerBehavior`](src/main/java/com/example/fdaddon/ExampleContainerBehavior.java),
    [`ExampleContainerController`](src/main/java/com/example/fdaddon/ExampleContainerController.java) and
@@ -521,7 +527,9 @@ compatibility; optional newer APIs need version checks and a fallback. Paper 1.2
    hand to take one back. It demonstrates the whole drop contract: the break listener asks the controller to
    drop and cancels the break when a spawn is refused; `onRemove()` (explosion, another plugin replacing the
    block) drops what it can and writes the rest to
-   `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`; the hand-back uses `ItemDelivery.giveOrDrop`. The
+   `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`; the hand-back uses a reflective feature-gated
+   `tryGiveOrDrop` call and restores the
+   stored slot when delivery is refused. The
    reusable pieces are [`StoredContents`](src/main/java/com/example/fdaddon/util/StoredContents.java) (slots +
    confirmed drop), [`DropSafety`](src/main/java/com/example/fdaddon/util/DropSafety.java) (verified spawn) and
    [`DropRecoveryArchive`](src/main/java/com/example/fdaddon/util/DropRecoveryArchive.java) (compressed-NBT

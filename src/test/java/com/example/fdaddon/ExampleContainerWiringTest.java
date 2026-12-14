@@ -26,6 +26,21 @@ class ExampleContainerWiringTest {
     }
 
     @Test
+    void aPartialDropMarksClearedSlotsDirtyBeforeTheBreakIsCancelled() throws IOException {
+        String controller = read("src/main/java/com/example/fdaddon/ExampleContainerController.java");
+        int drop = controller.indexOf("contents.dropAllWithResult(world, centre(world))");
+        int changedCheck = controller.indexOf("if (result.changed())", drop);
+        int mark = controller.indexOf("markChanged();", changedCheck);
+        int returnResult = controller.indexOf("return result.allDelivered() &&", mark);
+        assertTrue(drop >= 0 && changedCheck > drop && mark > changedCheck && returnResult > mark,
+                "any successfully cleared slot marks the chunk dirty even when another drop is refused");
+
+        String stored = read("src/main/java/com/example/fdaddon/util/StoredContents.java");
+        assertTrue(stored.contains("new DropResult(allDelivered, changed)"),
+                "the per-slot result carries both delivery completeness and persistence mutation");
+    }
+
+    @Test
     void anUnavoidableRemovalArchivesTheUndeliveredStacks() throws IOException {
         String controller = read("src/main/java/com/example/fdaddon/ExampleContainerController.java");
         int remove = controller.indexOf("public void onRemove()");
@@ -42,15 +57,29 @@ class ExampleContainerWiringTest {
         String controller = read("src/main/java/com/example/fdaddon/ExampleContainerController.java");
         assertTrue(controller.contains("ItemStackUtils.saveBukkitItemAsTag("),
                 "saveCustomData serializes through CraftEngine's item codec");
-        assertTrue(controller.contains("ItemStackUtils.parseBukkitItem(itemTag, VersionHelper.WORLD_VERSION)"),
-                "loadCustomData runs the data fixer with the server's data version");
+        assertTrue(controller.contains("ItemStackUtils::parseBukkitItem"),
+                "loadCustomData passes the saved version to the data fixer");
     }
 
     @Test
     void theHandBackUsesTheVerifiedDeliveryPath() throws IOException {
         String behavior = read("src/main/java/com/example/fdaddon/ExampleContainerBehavior.java");
-        assertTrue(behavior.contains("ItemDelivery.giveOrDrop(player, taken[0])"),
-                "taking an item out uses FD's verified overflow delivery");
+        assertTrue(behavior.contains("TemplateApiProbe.tryGiveOrDrop(player, null, taken[0])"),
+                "taking an item out checks overflow delivery before clearing its source");
+    }
+
+    @Test
+    void interactionsFailClosedWhenPlayerOrBlockBelongsToAnotherRegion() throws IOException {
+        for (String source : new String[]{"ExampleBlockBehavior.java", "ExampleContainerBehavior.java"}) {
+            String behavior = read("src/main/java/com/example/fdaddon/" + source);
+            int playerGuard = behavior.indexOf("api.isOwnedByCurrentRegion(player)");
+            int targetGuard = behavior.indexOf("api.isOwnedByCurrentRegion(location)");
+            int firstInventoryRead = behavior.indexOf("player.getInventory()");
+            assertTrue(playerGuard >= 0, source + " checks the player's entity owner");
+            assertTrue(targetGuard > playerGuard, source + " checks the clicked block owner before its state");
+            assertTrue(firstInventoryRead < 0 || targetGuard < firstInventoryRead,
+                    source + " checks both owners before reading the inventory");
+        }
     }
 
     @Test

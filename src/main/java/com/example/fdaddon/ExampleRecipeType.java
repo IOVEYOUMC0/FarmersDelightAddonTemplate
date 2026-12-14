@@ -128,6 +128,8 @@ public final class ExampleRecipeType implements RecipeType {
             if (carrot != null) items.add(carrot);
             ItemStack potato = FarmersDelightItems.create("minecraft:potato");
             if (potato != null) items.add(potato);
+            ItemStack rabbit = FarmersDelightItems.create("minecraft:cooked_rabbit");
+            if (rabbit != null) items.add(rabbit);
             ItemStack bowl = FarmersDelightItems.create("minecraft:bowl");
             if (bowl != null) items.add(bowl);
             return items;

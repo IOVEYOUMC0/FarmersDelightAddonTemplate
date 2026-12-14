@@ -59,6 +59,21 @@ class StoredContentsTest {
     }
 
     @Test
+    void partialDropReportsThatTheStoredStateChanged() {
+        StoredContents contents = new StoredContents(2);
+        contents.store(stack(Material.STONE, 1));
+        contents.store(stack(Material.DIRT, 1));
+
+        StoredContents.DropResult result = contents.dropAllWithResult(
+                world(item -> ((StubStack) item).material != Material.DIRT), location());
+
+        assertFalse(result.allDelivered());
+        assertTrue(result.changed(), "the successful first-slot delivery cleared persistent data");
+        assertNull(contents.get(0));
+        assertNotNull(contents.get(1));
+    }
+
+    @Test
     void aRetryDropsTheStackThatWasKept() {
         StoredContents contents = new StoredContents(1);
         contents.store(stack(Material.DIRT, 1));

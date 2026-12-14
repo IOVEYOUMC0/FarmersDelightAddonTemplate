@@ -7,9 +7,8 @@ config-version: 1
 # locale, so one setting drives every plugin in the family; see lang/en_us.yml for the full resolution order.
 language: ''
 
-# First startup extracts this plugin's bundled CraftEngine resources into CraftEngine/resources/<its namespace>.
-# With auto-completion true, every later startup also restores files that are missing; set it false to leave an
-# existing resource directory exactly as you edited it (the first extraction is unaffected).
+# With auto-completion true, missing bundled CraftEngine resources are installed into this plugin's namespace on
+# startup. Set it false to disable resource extraction entirely, including the first startup.
 # Same name and meaning as FarmersDelight's craftengine-resources setting; each plugin only manages its own
 # namespace, so the two settings do not interact.
 craftengine-resources:
