@@ -1,5 +1,6 @@
 package com.example.fdaddon;
 
+import com.huidu.farmersdelight.api.FarmersDelightApi;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -23,8 +24,10 @@ class TemplateApiProbeTest {
         String apiProbe = Files.readString(Path.of("src/main/java/com/example/fdaddon/TemplateApiProbe.java"));
         assertTrue(apiProbe.contains("\"item-delivery-receipts\""),
                 "the template probes the runtime feature before resolving new delivery methods");
-        assertFalse(Files.readString(Path.of("src/main/java/com/example/fdaddon/ExampleContainerBehavior.java"))
-                .contains("ItemDelivery.tryGiveOrDrop"), "the pinned API source does not expose this method");
+        int enable = source.indexOf("public void onEnable()");
+        int secondProbe = source.indexOf("TemplateApiProbe.supportsRequiredApi()", enable);
+        assertTrue(enable > direct && secondProbe > enable && secondProbe < source.indexOf("saveDefaultConfig()", enable),
+                "onEnable must recheck runtime capabilities before using the API");
         assertFalse(Files.exists(Path.of("src/main/resources/plugin.yml")),
                 "the template must use paper-plugin.yml only");
     }
@@ -51,9 +54,18 @@ class TemplateApiProbeTest {
     }
 
     @Test
+    void theResolvedApiDeclaresBothRequiredFeatures() {
+        // The compile-only JAR omits server internals that Class.getMethod resolves on the full plugin.
+        FarmersDelightApi api = FarmersDelightApi.get();
+        assertTrue(TemplateApiProbe.supportsRequiredFeatures(api.apiVersion(), api::hasFeature));
+    }
+
+    @Test
     void rejectsRevisionFourRuntimeWithoutDeliveryReceipts() {
         Set<String> oldFeatures = Set.of("compat-ce");
         assertFalse(TemplateApiProbe.supportsRequiredFeatures(4, oldFeatures::contains));
+        assertFalse(TemplateApiProbe.supportsRequiredFeatures(4, Set.of("item-delivery-receipts")::contains));
+        assertFalse(TemplateApiProbe.supportsRequiredFeatures(3, feature -> true));
         assertTrue(TemplateApiProbe.supportsRequiredFeatures(4,
                 Set.of("compat-ce", "item-delivery-receipts")::contains));
     }

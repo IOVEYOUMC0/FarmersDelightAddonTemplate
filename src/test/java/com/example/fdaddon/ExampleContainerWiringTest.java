@@ -64,8 +64,9 @@ class ExampleContainerWiringTest {
     @Test
     void theHandBackUsesTheVerifiedDeliveryPath() throws IOException {
         String behavior = read("src/main/java/com/example/fdaddon/ExampleContainerBehavior.java");
-        assertTrue(behavior.contains("TemplateApiProbe.tryGiveOrDrop(player, null, taken[0])"),
-                "taking an item out checks overflow delivery before clearing its source");
+        assertTrue(behavior.contains("ItemDelivery.tryGiveOrDrop(player, null, taken[0])"),
+                "taking an item out needs the direct inventory and overflow delivery receipt");
+        assertFalse(behavior.contains("ItemDelivery.giveOrDrop("));
     }
 
     @Test

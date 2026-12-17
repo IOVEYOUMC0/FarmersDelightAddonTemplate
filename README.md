@@ -55,10 +55,10 @@ inside `com.huidu.farmersdelight.api.**` is the boundary itself, not renamed cla
    (`com.huidu.farmersdelight:farmersdelight-plugin:<version>`), with two channels:
    * **Local checkout (preferred).** Check out the FarmersDelight repository as a **sibling** directory
      (`../FarmersDelight`). The project is then a Gradle composite build: `settings.gradle.kts` includes
-     it, so `gradlew` builds its `:apiJar` and substitutes it for the coordinate. No fetch, works offline.
-   * **Standalone checkout.** Gradle fetches a pinned public FarmersDelight source revision and builds the same
-     API jar. To start, install Git and JDK 21 and run `./gradlew build` with network access. The public
-     revision provides the compile-time API and is pinned in `settings.gradle.kts`.
+     it and uses the API from that checkout. Use a checkout that provides the features listed below.
+   * **Standalone checkout.** Install Git and JDK 21 and run `./gradlew build` with network access. Gradle
+     fetches [the public FD revision](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/fb4301dbd62b843b4a8a2e0df8e5cd8ecc9de384)
+     pinned in `settings.gradle.kts` and builds the API locally. No preinstalled Maven API artifact is required.
 
 2. `./gradlew build` (or `shadowJar`) → **`build/libs/fdaddontemplate-1.2.0.jar`**.
 3. Drop the jar in `plugins/` next to FarmersDelight + CraftEngine. This plugin uses `paper-plugin.yml`, whose
@@ -101,7 +101,8 @@ The plugin jar already contains the bukkit and core classes, so it replaces both
 still selects a Maven release for ordinary builds. Inside the FarmersDelight workspace the property also reaches
 the sibling FarmersDelight composite build, which needs `-PceLibraries` as well (as shown above).
 
-See the [current verification record](docs/verification-template-2026-12-15.md) for build and server checks and the [December 13 record](docs/verification-template-2026-12-13.md) for the earlier container tests.
+See the [current build and API checks](docs/verification-template-2026-12-18.md) and the
+[earlier Paper and Folia startup checks](docs/verification-template-2026-12-15.md).
 
 ## `FarmersDelightApi` reference
 
@@ -174,8 +175,8 @@ Helper + event classes (also under `api.**`):
 - `api.buff.*` — `CustomBuff` + `CustomBuffRegistry` + `BuffBossbar`: a persistent addon buff that FD's
   milk-cure listener and its join/quit persistence lifecycle drive, with a per-player boss-bar readout on
   FD's channel. See `buff/ExampleCustomBuff` + `buff/ExampleBuffBossbar`.
-  The example uses the pinned revision's default buff display. It does not override `display()`, since that
-  revision predates `BuffDisplaySettings` and the `buff-display-metadata` feature.
+  The example inherits the default `display()`. The pinned API includes `BuffDisplaySettings`.
+  Check `hasFeature("buff-display-metadata")` if you need custom display metadata at runtime.
 - **Packet item displays** — `FarmersDelightApi.createItemDisplay` / `updateItemDisplay` / `removeItemDisplay`:
   floating items shown to nearby players with no real entity. Keep the returned int handles, recreate on
   chunk load, and report them on `FarmersDelightCollectLiveDisplaysEvent` so `/fd cleanup` keeps them. See
@@ -527,10 +528,10 @@ compatibility; optional newer APIs need version checks and a fallback. Paper 1.2
    hand to take one back. It demonstrates the whole drop contract: the break listener asks the controller to
    drop and cancels the break when a spawn is refused; `onRemove()` (explosion, another plugin replacing the
    block) drops what it can and writes the rest to
-   `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`; the hand-back uses a reflective feature-gated
-   `tryGiveOrDrop` call and restores the
-   stored slot when delivery is refused. The
-   reusable pieces are [`StoredContents`](src/main/java/com/example/fdaddon/util/StoredContents.java) (slots +
+   `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`. The example calls `ItemDelivery.tryGiveOrDrop`
+   directly when returning an item to a player. On refusal it puts the item back, marks the controller
+   changed and skips the success message. The reusable pieces are
+   [`StoredContents`](src/main/java/com/example/fdaddon/util/StoredContents.java) (slots +
    confirmed drop), [`DropSafety`](src/main/java/com/example/fdaddon/util/DropSafety.java) (verified spawn) and
    [`DropRecoveryArchive`](src/main/java/com/example/fdaddon/util/DropRecoveryArchive.java) (compressed-NBT
    archive). `StoredContentsTest` / `DropRecoveryArchiveTest` / `ExampleContainerWiringTest` cover the failure

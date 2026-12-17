@@ -1,14 +1,18 @@
 package com.example.fdaddon.util;
 
+import com.huidu.farmersdelight.api.util.ItemDelivery;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
+import java.util.HashMap;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +48,41 @@ class StoredContentsTest {
         assertNull(contents.get(1));
         assertTrue(contents.takeOne().getType() == Material.STONE);
         assertNull(contents.takeOne(), "an empty container returns null");
+    }
+
+    @Test
+    void theResolvedApiReturnsAReceiptAndARefusedItemCanBeStoredAgain() {
+        StoredContents contents = new StoredContents(1);
+        assertTrue(contents.store(stack(Material.STONE, 1)));
+        ItemStack[] slot = {null};
+        boolean[] refuse = {true};
+        PlayerInventory inventory = proxy(PlayerInventory.class, (self, method, args) -> {
+            switch (method.getName()) {
+                case "getStorageContents": return slot.clone();
+                case "setStorageContents":
+                    slot[0] = ((ItemStack[]) args[0])[0];
+                    return null;
+                case "addItem":
+                    slot[0] = ((ItemStack[]) args[0])[0];
+                    if (refuse[0]) throw new IllegalStateException("inventory rejected the update");
+                    return new HashMap<Integer, ItemStack>();
+                default: throw new AssertionError(method.getName());
+            }
+        });
+        Player player = proxy(Player.class, (self, method, args) -> {
+            if (method.getName().equals("getInventory")) return inventory;
+            throw new AssertionError(method.getName());
+        });
+
+        ItemStack taken = contents.takeOne();
+        assertFalse(ItemDelivery.tryGiveOrDrop(player, null, taken));
+        assertNull(slot[0]);
+        assertTrue(contents.store(taken));
+        refuse[0] = false;
+        assertTrue(ItemDelivery.tryGiveOrDrop(player, null, contents.takeOne()));
+        assertTrue(contents.isEmpty());
+        assertEquals(Material.STONE, slot[0].getType());
+        assertEquals(1, slot[0].getAmount());
     }
 
     @Test

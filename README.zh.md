@@ -46,11 +46,14 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 ## 构建配置
 
 1. FarmersDelight API 现在是普通依赖，在 `settings.gradle.kts` 中声明为 `com.huidu.farmersdelight:farmersdelight-plugin:<version>`，有两条通道：
-   * **本地检出（首选）**：把 FarmersDelight 仓库检出为**同级目录**（`../FarmersDelight`）。此时本项目是 Gradle 复合构建：`settings.gradle.kts` 把它 include 进来，`gradlew` 会构建它的 `:apiJar` 并用该产物替换上述坐标。无需拉取，可离线工作。
-   * **独立检出**：Gradle 获取固定的公开 FarmersDelight 源码修订，并构建相同的 API jar。安装 Git 与 JDK 21，联网运行 `./gradlew build` 即可。固定修订见 `settings.gradle.kts`，其中包含本模板调用的 1.0.4 API。
+   * **本地检出（首选）**。把 FarmersDelight 仓库检出为**同级目录**（`../FarmersDelight`）。Gradle 复合构建会使用这个检出的 API，请确认源码提供下文所列能力。
+   * **独立检出**。安装 Git 与 JDK 21，联网运行 `./gradlew build`。Gradle 会拉取 `settings.gradle.kts` 中固定的 [FD 公开提交](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/fb4301dbd62b843b4a8a2e0df8e5cd8ecc9de384) 并在本地构建 API，无需预装 Maven API 制品。
 
 2. `./gradlew build`（或 `shadowJar`）→ **`build/libs/fdaddontemplate-1.2.0.jar`**。
 3. 将该 jar 放入 `plugins/` 目录，与 FarmersDelight + CraftEngine 并列。本插件使用 `paper-plugin.yml`，其中的 `dependencies.server` 条目（`CraftEngine` 与 `FarmersDelight`，均为 `load: BEFORE`、`required: true`、`join-classpath: true`）负责加载顺序与类路径访问。
+
+运行模板需要 FD 的 API 修订号至少为 4，且同时提供 `compat-ce` 和 `item-delivery-receipts`。
+缺少所需能力时，模板会跳过注册并停用自身。
 
 ### 进服验证配方发现
 
@@ -124,7 +127,7 @@ smoke 会在附属的 `build/addon-testkit-smoke/` 复制服务端/依赖并启�
 | `runAtLocation(loc, task)` / `runLaterAtLocation(loc, task, ticks)` / `runRepeating(task, delay, period)` | Folia 安全的调度（重复任务返回一个 `ApiTask`） |
 | `awardCraftingExperience(player, loc, result, baseExp, source)` | 按配置给予原版 / CE Leveler 经验 + ProfessionCookingExperienceEvent |
 
-当前接口与构建检查见[验证记录](docs/verification-template-2026-11-28.md)。
+参见[本次构建与 API 验证](docs/verification-template-2026-12-18.md)及[此前的 Paper 和 Folia 启动记录](docs/verification-template-2026-12-15.md)。
 
 ### 版本与功能门控
 
@@ -157,6 +160,7 @@ boolean hasStationQuery = apiVersion >= 1 && FarmersDelightApi.get().hasFeature(
   - **可编辑类型**：重写 `RecipeType.editor()` 返回 `RecipeEditor`（物品槽标签 + `NumericField`），管理员即可通过 FD 的编辑器 GUI 编辑配方——见 `recipe/ExampleRecipeEditor`。`RecipeFiller`（见 `recipe/ExampleRecipeFiller`，用 `IngredientMatching` 匹配）提供“填充”按钮。
   - **填充反馈**：`RecipeFiller` 可重写 `fillDetailed(player, recipe, fillAll)` 返回一个 `FillOutcome`（`FILLED` / `MISSING_INGREDIENTS` / `INVENTORY_FULL` / `NOTHING`），使配方书镜像炖锅填充按钮的各种状态；`fillAll` 区分 shift 点击（整份配方）与单击（每种各一个）。默认实现会适配布尔版 `fill(...)`，因此老式 filler 仍可用——只是没有更丰富的状态。只有 `FILLED` 应重新打开工作站 GUI，其余留在配方书上让反馈可见。
 - `api.buff.*` —— `CustomBuff` + `CustomBuffRegistry` + `BuffBossbar`：一个持久化的扩展 buff，由 FD 的牛奶清除监听器与进/退服持久化生命周期驱动，并在 FD 的频道上显示每玩家的 boss 血条。见 `buff/ExampleCustomBuff` + `buff/ExampleBuffBossbar`。
+  示例沿用默认的 `display()`。模板固定的 API 包含 `BuffDisplaySettings`。如需自定义显示元数据，请在运行时检查 `hasFeature("buff-display-metadata")`。
 - **发包物品显示** —— `FarmersDelightApi.createItemDisplay` / `updateItemDisplay` / `removeItemDisplay`：向附近玩家展示的悬浮物品，不生成真实实体。保存返回的 int 句柄，区块加载时重建，并在 `FarmersDelightCollectLiveDisplaysEvent` 上上报它们，使 `/fd cleanup` 不会清除。见 `display/ExampleItemDisplayManager`。
 - `api.scheduler.ApiTask` —— 重复任务的取消句柄。
 - `api.event.*` —— `FarmersDelightReloadEvent`、`FarmersDelightProduceEvent`、`ProfessionCookingExperienceEvent`，玩法通知 `FarmersDelightCookStartEvent`（空闲→烹饪的边沿，ProduceEvent 的对端）、`FarmersDelightHarvestEvent`（蘑菇簇 / 稻米的 Java 采收）、`FarmersDelightBuffChangeEvent`（自定义 buff 的真实等级跃迁，非刷新）、`FarmersDelightRecipeDiscoveryEvent`（逐玩家的配方锁定 / 解锁跃迁），以及管理 / 生命周期桥接 `FarmersDelightCleanupEvent`、`FarmersDelightMigrateEvent`、`FarmersDelightWarmupEvent`、`FarmersDelightCollectLiveDisplaysEvent`——见 `listener/ExampleFarmersDelightEventsListener`（collect-live-displays 在显示管理器里处理）。均不可取消：它们是通知，否决属于上游（采收的否决属于 FarmersDelight 已经咨询过的领地保护层）。
@@ -419,7 +423,7 @@ boolean has = FarmersDelightKnifeDrops.hasRule("cow");      // 来自任意来�
 2. **行为（Behavior）** —— [`ExampleBlockBehavior.java`](src/main/java/com/example/fdaddon/ExampleBlockBehavior.java)：`extends BlockBehavior implements EntityBlock`，重写 `useOnBlock(...)` 实现右键逻辑，并暴露一个静态的 `FACTORY`。在 `onLoad()` 中通过 `BlockBehaviors.register(Key.of("fdaddon:example_block"), FACTORY)` 注册 —— 必须在 CraftEngine 解析 `blocks.yml` *之前*完成，因为配置会通过 id 引用它。该行为是被所有已放置方块共享的**单例**，因此它本身不持有逐方块状态；在交互时它会查找被点击位置处的 block entity，并作用于该方块的控制器。
 3. **逐方块内容** —— [`ExampleBlockEntityController.java`](src/main/java/com/example/fdaddon/ExampleBlockEntityController.java)：因为该行为实现了 `EntityBlock`，CraftEngine 会为每个已放置方块创建一个 `BlockEntityController` 并**将其持久化在区块内**。你在 `saveCustomData(CompoundTag)` 中序列化你的状态，并在 `loadCustomData(CompoundTag)` 中恢复它 —— 这就是持久化的全部内容。**不要将方块状态存储在额外的 yml 中**；没有由插件管理的保存 / 加载生命周期可供写入。这正是 FD 的炖锅 / 煎锅 / 灶台保存其物品栏和进度的方式。要将某个方块标记为已更改以便 CraftEngine 重新保存它，请调用 `blockEntity.world.blockEntityChanged(pos)`。对于逐 tick 的逻辑，请在控制器上重写 `createBlockEntityTicker(...)`。
 
-4. **要保存物品？请安全掉落。** “掉落调用没抛异常”不等于物品已经进世界：即使别的插件取消了 `ItemSpawnEvent`，Paper 仍会返回一个实体包装对象。使用 [`DropSafety.spawnVerified(...)`](src/main/java/com/example/fdaddon/util/DropSafety.java)，只有它返回 true 后才能清空存储。破坏路径要把未交付内容留在方块里并取消破坏；无法取消的移除路径（爆炸、别的插件替换方块）要把剩余内容写入恢复文件 —— FD 的 `StationDropRecovery` / `DropRecoveryArchive` 是参考实现。交给玩家时用 FD 的 `ItemDelivery.giveOrDrop`，它已经校验了背包溢出掉落。永远不要先清空容器、再假设掉落成功。
+4. **存储物品需要确认交付。** 即使别的插件取消了 `ItemSpawnEvent`，Paper 也可能返回一个无效实体。使用 [`DropSafety.spawnVerified(...)`](src/main/java/com/example/fdaddon/util/DropSafety.java)，只有它返回 true 后才能清空存储。破坏时要把未交付内容留在方块里并取消破坏。无法取消的移除路径（爆炸、别的插件替换方块）要把剩余内容写入恢复文件，可参考 FD 的 `StationDropRecovery` 和 `DropRecoveryArchive`。交给玩家时用 `ItemDelivery.tryGiveOrDrop`。溢出掉落被拒时 FD 会还原玩家背包，调用方须在收到 `false` 后恢复来源物品。
 
 5. **容器示例** —— `blocks.yml` 里的 `fdaddon:example_container`，配套
    [`ExampleContainerBehavior`](src/main/java/com/example/fdaddon/ExampleContainerBehavior.java)、
@@ -427,7 +431,7 @@ boolean has = FarmersDelightKnifeDrops.hasRule("cow");      // 来自任意来�
    [`ExampleContainerBreakListener`](src/main/java/com/example/fdaddon/listener/ExampleContainerBreakListener.java)：
    两个物品槽通过 `ItemStackUtils` 持久化；手持物品右键存入一个，空手右键取回一个。它演示了完整的掉落契约：
    破坏监听器让控制器先掉落，生成被拒时取消破坏；`onRemove()`（爆炸、其它插件替换方块）先尽量掉落，剩余内容写入
-   `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`；交给玩家走 `ItemDelivery.giveOrDrop`。可复用的部分：
+   `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`。取物时直接调用 `ItemDelivery.tryGiveOrDrop`。若交付被拒，示例会放回物品、标记存储变更并跳过取物成功提示。可复用以下组件。
    [`StoredContents`](src/main/java/com/example/fdaddon/util/StoredContents.java)（槽位 + 确认掉落）、
    [`DropSafety`](src/main/java/com/example/fdaddon/util/DropSafety.java)（校验生成）、
    [`DropRecoveryArchive`](src/main/java/com/example/fdaddon/util/DropRecoveryArchive.java)（压缩 NBT 归档）。

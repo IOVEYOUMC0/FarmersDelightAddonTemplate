@@ -3,6 +3,7 @@ package com.example.fdaddon;
 import com.example.fdaddon.util.AddonLang;
 import com.huidu.farmersdelight.api.FarmersDelightApi;
 import com.huidu.farmersdelight.api.compat.ce.CraftEngineBlockAccess;
+import com.huidu.farmersdelight.api.util.ItemDelivery;
 import com.huidu.farmersdelight.api.util.ProtectionCompat;
 import net.momirealms.craftengine.core.block.BlockDefinition;
 import net.momirealms.craftengine.core.block.ImmutableBlockState;
@@ -21,6 +22,8 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+
+import java.util.logging.Level;
 
 /**
  * Interaction for the container example block: right-click with an item stores one, right-click with an empty
@@ -118,7 +121,13 @@ public final class ExampleContainerBehavior extends BlockBehavior implements Ent
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
         if (taken[0] != null) {
-            if (!TemplateApiProbe.tryGiveOrDrop(player, null, taken[0])) {
+            boolean delivered = false;
+            try {
+                delivered = ItemDelivery.tryGiveOrDrop(player, null, taken[0]);
+            } catch (RuntimeException | LinkageError failure) {
+                Bukkit.getLogger().log(Level.SEVERE, "Container delivery failed at " + location, failure);
+            }
+            if (!delivered) {
                 blockEntity.controller.let(ExampleContainerController.class, this.controllerId, controller -> {
                     if (!controller.restore(taken[0])) {
                         Bukkit.getLogger().severe("Could not restore a container item after refused delivery at "

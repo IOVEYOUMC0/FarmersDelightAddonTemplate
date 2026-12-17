@@ -6,8 +6,8 @@ rootProject.name = "fdaddontemplate"
 val farmersDelightCheckout = file("../FarmersDelight")
 val farmersDelightCoordinate = "com.huidu.farmersdelight:farmersdelight-plugin:1.0.4"
 val farmersDelightRepository = "https://github.com/IOVEYOUMC0/Farmersdelight-Plugin.git"
-// This public revision contains the compat-ce, rule and lifecycle APIs used by the examples.
-val farmersDelightRevision = "ad7a5a927638cab343fa1e1b6026b1e8bbb33c03"
+// This public revision includes the delivery receipt used by the example container.
+val farmersDelightRevision = "fb4301dbd62b843b4a8a2e0df8e5cd8ecc9de384"
 
 fun git(directory: File, vararg args: String, ignoreFailure: Boolean = false): String {
     val result = providers.exec {
