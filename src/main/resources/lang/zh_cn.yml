@@ -4,6 +4,17 @@
 # 值按纯文本处理（AddonLang.get 返回 String）；只有调用方显式走 MiniMessage 的文本才会解析标签，
 # 例如 ExampleRecipeType 的配方书标题与按钮。
 fdaddon:
+  discover:
+    description: "解锁示例炖菜并打开配方书"
+    player_only: "<#F2C66D>[FDAddon] <#FFB55C>请在游戏内执行 /fdaddon-discover"
+    usage: "<#F2C66D>[FDAddon] <#FFF1CD>用法 <#78D6C6>/fdaddon-discover"
+    disabled: "<#F2C66D>[FDAddon] <#FFB55C>请先在 FarmersDelight 中开启 recipes.discovery.enabled"
+    pending: "<#F2C66D>[FDAddon] <#FFB55C>暂时无法解锁示例炖菜，请稍后重试"
+  debug:
+    block_unavailable: "<#F2C66D>[FDAddon] <#FF7777>CraftEngine 尚未注册示例方块"
+    placed: "调试放置的方块 {count}"
+    world: "当前世界 {world}"
+    no_world: "当前世界 不适用"
   example_used: "已使用这个方块 {count} 次——计数保存在方块实体里。"
   example_container_stored: "已存入一个物品。"
   example_container_taken: "已取回一个物品。"

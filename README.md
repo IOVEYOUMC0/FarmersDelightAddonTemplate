@@ -58,9 +58,9 @@ inside `com.huidu.farmersdelight.api.**` is the boundary itself, not renamed cla
      it and uses the API from that checkout. Use a checkout that provides the features listed below.
    * **Standalone checkout.** Install Git and JDK 21 and run `./gradlew build` with network access. Gradle
      fetches [the public FD revision](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/fb4301dbd62b843b4a8a2e0df8e5cd8ecc9de384)
-     pinned in `settings.gradle.kts` and builds the API locally. No preinstalled Maven API artifact is required.
+     pinned in `gradle/version.properties` and builds the API locally. No preinstalled Maven API artifact is required.
 
-2. `./gradlew build` (or `shadowJar`) → **`build/libs/fdaddontemplate-1.2.0.jar`**.
+2. `./gradlew build` (or `shadowJar`) → **`build/libs/fdaddontemplate-<version>.jar`**.
 3. Drop the jar in `plugins/` next to FarmersDelight + CraftEngine. This plugin uses `paper-plugin.yml`, whose
    `dependencies.server` entries (`CraftEngine` and `FarmersDelight`, both `load: BEFORE`, `required: true`,
    `join-classpath: true`) ensure load order and classpath access.

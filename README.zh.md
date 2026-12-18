@@ -47,9 +47,9 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 
 1. FarmersDelight API 现在是普通依赖，在 `settings.gradle.kts` 中声明为 `com.huidu.farmersdelight:farmersdelight-plugin:<version>`，有两条通道：
    * **本地检出（首选）**。把 FarmersDelight 仓库检出为**同级目录**（`../FarmersDelight`）。Gradle 复合构建会使用这个检出的 API，请确认源码提供下文所列能力。
-   * **独立检出**。安装 Git 与 JDK 21，联网运行 `./gradlew build`。Gradle 会拉取 `settings.gradle.kts` 中固定的 [FD 公开提交](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/fb4301dbd62b843b4a8a2e0df8e5cd8ecc9de384) 并在本地构建 API，无需预装 Maven API 制品。
+   * **独立检出**。安装 Git 与 JDK 21，联网运行 `./gradlew build`。Gradle 会拉取 `gradle/version.properties` 中固定的 [FD 公开提交](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/fb4301dbd62b843b4a8a2e0df8e5cd8ecc9de384) 并在本地构建 API，无需预装 Maven API 制品。
 
-2. `./gradlew build`（或 `shadowJar`）→ **`build/libs/fdaddontemplate-1.2.0.jar`**。
+2. `./gradlew build`（或 `shadowJar`）→ **`build/libs/fdaddontemplate-<version>.jar`**。
 3. 将该 jar 放入 `plugins/` 目录，与 FarmersDelight + CraftEngine 并列。本插件使用 `paper-plugin.yml`，其中的 `dependencies.server` 条目（`CraftEngine` 与 `FarmersDelight`，均为 `load: BEFORE`、`required: true`、`join-classpath: true`）负责加载顺序与类路径访问。
 
 运行模板需要 FD 的 API 修订号至少为 4，且同时提供 `compat-ce` 和 `item-delivery-receipts`。
@@ -99,7 +99,7 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 ```bash
 python ../FarmersDelight/tools/addon_testkit.py . --skip-build --smoke \
   --server-dir ../test1 \
-  --fd-jar ../FarmersDelight/build/libs/farmersdelight-1.0.4.jar \
+  --fd-jar "../FarmersDelight/build/libs/farmersdelight-$(sed -n 's/^version=//p' ../FarmersDelight/gradle/version.properties).jar" \
   --server-jar ../test1/shiroha.jar \
   --java "$JAVA_HOME/bin/java"
 ```

@@ -1,6 +1,8 @@
 package com.example.fdaddon.util;
 
 import com.huidu.farmersdelight.api.lang.AddonLanguage;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -28,6 +30,11 @@ public final class AddonLang {
 
     public static void uninstall() {
         AddonLanguage.uninstall(KEY_PREFIX);
+    }
+
+    /** Parse only the trusted language template. Append dynamic text as a separate component. */
+    public static Component component(String key) {
+        return MiniMessage.miniMessage().deserialize(get(key));
     }
 
     public static String get(String key, Object... args) {

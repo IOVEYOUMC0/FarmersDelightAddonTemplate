@@ -3,6 +3,8 @@ package com.example.fdaddon.debug;
 import com.huidu.farmersdelight.api.compat.ce.CraftEngineBlockAccess;
 import com.example.fdaddon.ExampleBlockEntityController;
 import com.example.fdaddon.FDAddonTemplate;
+import com.example.fdaddon.util.AddonLang;
+import org.bukkit.Bukkit;
 import com.huidu.farmersdelight.api.util.DebugToolExtension;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.util.BlockStateUtils;
@@ -42,7 +44,7 @@ public final class ExampleDebugExtension implements DebugToolExtension {
         if (player == null || origin == null || origin.getWorld() == null) return 0;
         BlockDefinition def = CraftEngineBlocks.byId(EXAMPLE_BLOCK);
         if (def == null) {
-            player.sendMessage("§c[" + FDAddonTemplate.NS + "] " + EXAMPLE_BLOCK + " not registered with CraftEngine.");
+            player.sendMessage(AddonLang.component("fdaddon.debug.block_unavailable"));
             return 0;
         }
 
@@ -86,11 +88,10 @@ public final class ExampleDebugExtension implements DebugToolExtension {
 
     @Override
     public List<String> status(Player player) {
-        return List.of(
-                "<gray>debug-placed:</gray> <aqua>" + placed.size() + "</aqua>",
-                "<gray>active world:</gray> " + (player == null || player.getWorld() == null
-                        ? "n/a" : player.getWorld().getName())
-        );
+        return List.of(AddonLang.get("fdaddon.debug.placed", "count", placed.size()),
+                player != null && Bukkit.isOwnedByCurrentRegion(player)
+                        ? AddonLang.get("fdaddon.debug.world", "world", player.getWorld().getName())
+                        : AddonLang.get("fdaddon.debug.no_world"));
     }
 
     @Override

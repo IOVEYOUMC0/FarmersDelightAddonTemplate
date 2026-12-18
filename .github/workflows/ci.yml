@@ -16,11 +16,12 @@ jobs:
         with:
           path: FDAddonTemplate
 
-      - name: Checkout FarmersDelight (sibling, provides the api jar + CraftEngine jars)
+      - name: Checkout FarmersDelight (sibling API source)
         uses: actions/checkout@v4
         with:
           repository: IOVEYOUMC0/Farmersdelight-Plugin
           path: FarmersDelight
+          ref: ${{ vars.FD_REF || 'main' }}
           token: ${{ secrets.FD_REPO_TOKEN || github.token }}
 
       - name: Set up JDK 21
@@ -48,6 +49,25 @@ jobs:
         run: |
           python -m pip install --quiet pyyaml
           python FarmersDelight/tools/run_all_checks.py --quiet
+
+      - name: Verify packaged plugin metadata
+        run: |
+          if test -f FarmersDelight/tools/check_build_metadata.py; then
+            python3 FarmersDelight/tools/check_build_metadata.py FDAddonTemplate
+          else
+            echo '::notice::Legacy FarmersDelight source. Checking the packaged manifest directly.'
+            version=$(sed -n 's/^version=//p' FDAddonTemplate/gradle/version.properties)
+            jar=$(find FDAddonTemplate/build/libs -name "*-$version.jar" -type f)
+            unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | grep -Fx "Implementation-Version: $version"
+            unzip -p "$jar" META-INF/MANIFEST.MF | tr -d '\r' | grep -Fx "Build-Number: $GITHUB_RUN_NUMBER"
+          fi
+
+      - name: Upload plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: FDAddonTemplate-${{ github.run_number }}
+          path: FDAddonTemplate/build/libs/*.jar
+          if-no-files-found: error
 
       - name: Upload test report
         if: always()

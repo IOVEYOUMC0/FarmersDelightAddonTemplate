@@ -38,6 +38,8 @@ import com.huidu.farmersdelight.api.text.FarmersDelightMessages;
 import com.huidu.farmersdelight.api.text.FarmersDelightText;
 import com.huidu.farmersdelight.api.world.WorldBlockKey;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.momirealms.craftengine.core.util.Key;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
@@ -209,11 +211,16 @@ public final class FDAddonTemplate extends JavaPlugin {
         // 1) Register your addon's recipe TYPE so its recipes can be shown in a recipe book. ExampleRecipeType
         //    also provides its OWN book layout (list/detail) — see showRecipes() to open it independently.
         FarmersDelightApi.get().registerRecipeType(new ExampleRecipeType());
-        registerCommand("fdaddon-discover", "Discover the example stew and open its recipe book", (source, args) -> {
-            if (source.getSender() instanceof Player player) {
-                recipeDiscovery(player);
+        registerCommand("fdaddon-discover", AddonLang.get("fdaddon.discover.description"), (source, args) -> {
+            if (!(source.getSender() instanceof Player player)) {
+                source.getSender().sendMessage(PlainTextComponentSerializer.plainText()
+                        .serialize(AddonLang.component("fdaddon.discover.player_only")));
+            } else if (args.length != 0) {
+                player.sendMessage(AddonLang.component("fdaddon.discover.usage")
+                        .hoverEvent(Component.text(AddonLang.get("fdaddon.discover.description")))
+                        .clickEvent(ClickEvent.suggestCommand("/fdaddon-discover")));
             } else {
-                source.getSender().sendMessage(Component.text("Run this command as a player."));
+                recipeDiscovery(player);
             }
         });
 
@@ -447,12 +454,14 @@ public final class FDAddonTemplate extends JavaPlugin {
     /** Recipe discovery (lock/unlock; off by default): unlock a recipe for a player or check its state. */
     public void recipeDiscovery(Player player) {
         if (!FarmersDelightRecipeDiscovery.isEnabled()) {
-            player.sendMessage(Component.text("Enable recipes.discovery.enabled in FarmersDelight first."));
+            player.sendMessage(AddonLang.component("fdaddon.discover.disabled"));
             return;
         }
         FarmersDelightRecipeDiscovery.unlock(player, ExampleRecipeType.TYPE_ID, ExampleRecipeType.STEW_ID);
         if (FarmersDelightRecipeDiscovery.isUnlocked(player, ExampleRecipeType.TYPE_ID, ExampleRecipeType.STEW_ID)) {
             showRecipes(player);
+        } else {
+            player.sendMessage(AddonLang.component("fdaddon.discover.pending"));
         }
     }
 

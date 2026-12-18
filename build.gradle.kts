@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.example.fdaddon"
-version = "1.2.0"
+apply(from = "gradle/plugin-version.gradle.kts")
 
 repositories {
     mavenCentral()
@@ -71,11 +71,6 @@ tasks.withType<JavaCompile>().configureEach {
     ))
 }
 
-tasks.processResources {
-    filteringCharset = "UTF-8"
-    filesMatching("paper-plugin.yml") { expand("version" to version) }
-}
-
 tasks.shadowJar {
     archiveBaseName.set("fdaddontemplate")
     // Drop Shadow's default "-all" classifier so the artifact is the plain documented file name.
@@ -101,10 +96,11 @@ tasks.register<Exec>("addonCheck") {
     dependsOn(tasks.build)
     workingDir = projectDir
     val python = if (System.getProperty("os.name").lowercase().contains("win")) "python" else "python3"
-    commandLine(python, addonTestkit.absolutePath, projectDir.absolutePath, "--skip-build")
+    val script = addonTestkit
+    commandLine(python, script.absolutePath, projectDir.absolutePath, "--skip-build")
     doFirst {
-        if (!addonTestkit.isFile) {
-            throw GradleException("addon_testkit.py not found at ${addonTestkit.absolutePath}; copy it from the FarmersDelight tools/ directory")
+        if (!script.isFile) {
+            throw GradleException("addon_testkit.py not found at ${script.absolutePath}; copy it from the FarmersDelight tools/ directory")
         }
     }
 }

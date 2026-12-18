@@ -5,6 +5,17 @@
 # Values are plain text (AddonLang.get returns a String; MiniMessage tags are only parsed where the caller runs
 # them through MiniMessage, as ExampleRecipeType does for the recipe-book titles and buttons).
 fdaddon:
+  discover:
+    description: "Unlock the example stew and open its recipe book"
+    player_only: "<#F2C66D>[FDAddon] <#FFB55C>Run /fdaddon-discover in game"
+    usage: "<#F2C66D>[FDAddon] <#FFF1CD>Usage <#78D6C6>/fdaddon-discover"
+    disabled: "<#F2C66D>[FDAddon] <#FFB55C>Enable recipes.discovery.enabled in FarmersDelight first"
+    pending: "<#F2C66D>[FDAddon] <#FFB55C>Could not unlock the example stew yet. Try again shortly."
+  debug:
+    block_unavailable: "<#F2C66D>[FDAddon] <#FF7777>CraftEngine has not registered the example block"
+    placed: "Debug blocks placed {count}"
+    world: "Current world {world}"
+    no_world: "Current world N/A"
   example_used: "Used this block {count} time(s) — saved in the block entity."
   example_container_stored: "Stored one item."
   example_container_taken: "Took one item back."
