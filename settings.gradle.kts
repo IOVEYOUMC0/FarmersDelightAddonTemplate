@@ -12,7 +12,7 @@ check(sourceOverride == null || farmersDelightCheckout.resolve("settings.gradle.
     "farmersDelightSource must point to a FarmersDelight checkout"
 }
 val farmersDelightRepository = "https://github.com/IOVEYOUMC0/Farmersdelight-Plugin.git"
-// This public revision includes the delivery receipt used by the example container.
+// The public revision must provide every feature required by TemplateApiProbe.
 val farmersDelightRevision = apiDefaults.getProperty("farmersDelightRevision")
 require(farmersDelightRevision.matches(Regex("[0-9a-f]{40}")))
 

@@ -57,7 +57,7 @@ inside `com.huidu.farmersdelight.api.**` is the boundary itself, not renamed cla
      (`../FarmersDelight`). The project is then a Gradle composite build: `settings.gradle.kts` includes
      it and uses the API from that checkout. Use a checkout that provides the features listed below.
    * **Standalone checkout.** Install Git and JDK 21 and run `./gradlew build` with network access. Gradle
-     fetches [the public FD revision](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/fb4301dbd62b843b4a8a2e0df8e5cd8ecc9de384)
+     fetches [the public FD revision](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/72ed1aab590787f795eb7ef55bb81eb9cb938c3e)
      pinned in `gradle/version.properties` and builds the API locally. No preinstalled Maven API artifact is required.
 
 2. `./gradlew build` (or `shadowJar`) → **`build/libs/fdaddontemplate-<version>.jar`**.
@@ -66,7 +66,7 @@ inside `com.huidu.farmersdelight.api.**` is the boundary itself, not renamed cla
    `join-classpath: true`) ensure load order and classpath access.
 
 The standalone build checks compilation against the public pin. Running the addon requires an FD build
-with API revision 4 or newer and both the `compat-ce` and `item-delivery-receipts` features. The template
+with API revision 4 or newer and the `compat-ce`, `item-delivery-receipts` and `owned-addon-registrations` features. The template
 skips registration and disables itself when the runtime lacks these capabilities.
 
 ### Verify recipe discovery in game
@@ -124,18 +124,17 @@ Get the singleton with `FarmersDelightApi.get()`. **Guard every call with `isAva
 ### Versioning and feature gating
 
 `isAvailable()` reports whether FarmersDelight is running. The template requires API revision 4 or later
-and both `compat-ce` and `item-delivery-receipts`. New capabilities can ship at the same revision.
+and all three features `compat-ce`, `item-delivery-receipts` and `owned-addon-registrations`. New capabilities can ship at the same revision.
 Check `hasFeature(id)` before using one, for example `owned-addon-registrations` for owner-scoped trades
 and knife drops, or `font-components` for font offsets and icons.
 
 When `addon-descriptions` is available, `TemplateApiProbe.describe(this)` registers the template's startup
-requirements for `/fd version`. The probe uses reflection so the standalone build can compile against its
-older pinned API. An addon compiled against an API that exports the registry can call it directly in `onEnable()`.
+requirements for `/fd version`. The probe uses reflection to keep the description registry optional at runtime. An addon compiled against an API that exports the registry can call it directly in `onEnable()`.
 
 ```java
 if (FarmersDelightApi.get().hasFeature("addon-descriptions")) {
     com.huidu.farmersdelight.api.addon.FarmersDelightAddons.register(
-            this, 4, java.util.Set.of("compat-ce", "item-delivery-receipts"));
+            this, 4, java.util.Set.of("compat-ce", "item-delivery-receipts", "owned-addon-registrations"));
 }
 ```
 

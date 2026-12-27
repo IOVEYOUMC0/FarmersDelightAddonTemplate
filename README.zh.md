@@ -47,12 +47,12 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 
 1. FarmersDelight API 现在是普通依赖，在 `settings.gradle.kts` 中声明为 `com.huidu.farmersdelight:farmersdelight-plugin:<version>`，有两条通道：
    * **本地检出（首选）**。把 FarmersDelight 仓库检出为**同级目录**（`../FarmersDelight`）。Gradle 复合构建会使用这个检出的 API，请确认源码提供下文所列能力。
-   * **独立检出**。安装 Git 与 JDK 21，联网运行 `./gradlew build`。Gradle 会拉取 `gradle/version.properties` 中固定的 [FD 公开提交](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/fb4301dbd62b843b4a8a2e0df8e5cd8ecc9de384) 并在本地构建 API，无需预装 Maven API 制品。
+   * **独立检出**。安装 Git 与 JDK 21，联网运行 `./gradlew build`。Gradle 会拉取 `gradle/version.properties` 中固定的 [FD 公开提交](https://github.com/IOVEYOUMC0/Farmersdelight-Plugin/commit/72ed1aab590787f795eb7ef55bb81eb9cb938c3e) 并在本地构建 API，无需预装 Maven API 制品。
 
 2. `./gradlew build`（或 `shadowJar`）→ **`build/libs/fdaddontemplate-<version>.jar`**。
 3. 将该 jar 放入 `plugins/` 目录，与 FarmersDelight + CraftEngine 并列。本插件使用 `paper-plugin.yml`，其中的 `dependencies.server` 条目（`CraftEngine` 与 `FarmersDelight`，均为 `load: BEFORE`、`required: true`、`join-classpath: true`）负责加载顺序与类路径访问。
 
-运行模板需要 FD 的 API 修订号至少为 4，且同时提供 `compat-ce` 和 `item-delivery-receipts`。
+运行模板需要 FD 的 API 修订号至少为 4，且同时提供 `compat-ce`、`item-delivery-receipts` 和 `owned-addon-registrations`。
 缺少所需能力时，模板会跳过注册并停用自身。
 
 ### 进服验证配方发现
@@ -129,14 +129,14 @@ smoke 会在附属的 `build/addon-testkit-smoke/` 复制服务端/依赖并启�
 
 ### 版本与功能门控
 
-`isAvailable()` 表示主插件是否正在运行。模板启动要求 API 修订号至少为 4，且同时提供 `compat-ce` 和 `item-delivery-receipts`。同一修订号也会增加能力，使用前请调用 `hasFeature(id)`。例如，按插件实例管理交易和刀具掉落需要 `owned-addon-registrations`，字体偏移和图标需要 `font-components`。
+`isAvailable()` 表示主插件是否正在运行。模板启动要求 API 修订号至少为 4，且同时提供 `compat-ce`、`item-delivery-receipts` 和 `owned-addon-registrations`。同一修订号也会增加能力，使用前请调用 `hasFeature(id)`。例如，按插件实例管理交易和刀具掉落需要 `owned-addon-registrations`，字体偏移和图标需要 `font-components`。
 
-主插件提供 `addon-descriptions` 时，`TemplateApiProbe.describe(this)` 为 `/fd version` 注册模板的启动要求。模板通过反射兼容独立构建锁定的旧 API。若编译用的 API 已提供附属描述注册接口，可在 `onEnable()` 中直接调用。
+主插件提供 `addon-descriptions` 时，`TemplateApiProbe.describe(this)` 为 `/fd version` 注册模板的启动要求。模板通过反射探测可选的附属描述注册接口。若编译用的 API 已提供附属描述注册接口，可在 `onEnable()` 中直接调用。
 
 ```java
 if (FarmersDelightApi.get().hasFeature("addon-descriptions")) {
     com.huidu.farmersdelight.api.addon.FarmersDelightAddons.register(
-            this, 4, java.util.Set.of("compat-ce", "item-delivery-receipts"));
+            this, 4, java.util.Set.of("compat-ce", "item-delivery-receipts", "owned-addon-registrations"));
 }
 ```
 

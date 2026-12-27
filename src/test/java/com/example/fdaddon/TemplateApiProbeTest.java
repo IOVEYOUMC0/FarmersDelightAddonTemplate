@@ -65,6 +65,9 @@ class TemplateApiProbeTest {
         Set<String> oldFeatures = Set.of("compat-ce");
         assertFalse(TemplateApiProbe.supportsRequiredFeatures(4, oldFeatures::contains));
         assertFalse(TemplateApiProbe.supportsRequiredFeatures(4, Set.of("item-delivery-receipts")::contains));
+        assertFalse(TemplateApiProbe.supportsRequiredFeatures(4,
+                Set.of("compat-ce", "item-delivery-receipts")::contains),
+                "Delivery receipts alone cannot cover owner-scoped registrations");
         assertFalse(TemplateApiProbe.supportsRequiredFeatures(3, feature -> true));
         assertTrue(TemplateApiProbe.supportsRequiredFeatures(4,
                 Set.of("compat-ce", "item-delivery-receipts", "owned-addon-registrations")::contains));
