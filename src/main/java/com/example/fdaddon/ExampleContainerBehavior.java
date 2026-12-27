@@ -93,6 +93,7 @@ public final class ExampleContainerBehavior extends BlockBehavior implements Ent
         boolean[] stored = {false};
         boolean[] full = {false};
         ItemStack[] taken = {null};
+        ExampleContainerController[] source = {null};
         blockEntity.controller.let(ExampleContainerController.class, this.controllerId, controller -> {
             if (!held.isEmpty()) {
                 if (controller.store(held)) {
@@ -101,7 +102,8 @@ public final class ExampleContainerBehavior extends BlockBehavior implements Ent
                     full[0] = true;
                 }
             } else {
-                taken[0] = controller.takeOne();
+                source[0] = controller;
+                taken[0] = controller.reserveOne();
             }
         });
 
@@ -121,6 +123,7 @@ public final class ExampleContainerBehavior extends BlockBehavior implements Ent
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
         if (taken[0] != null) {
+            ExampleContainerController controller = source[0];
             boolean delivered = false;
             try {
                 delivered = ItemDelivery.tryGiveOrDrop(player, null, taken[0]);
@@ -128,14 +131,13 @@ public final class ExampleContainerBehavior extends BlockBehavior implements Ent
                 Bukkit.getLogger().log(Level.SEVERE, "Container delivery failed at " + location, failure);
             }
             if (!delivered) {
-                blockEntity.controller.let(ExampleContainerController.class, this.controllerId, controller -> {
-                    if (!controller.restore(taken[0])) {
-                        Bukkit.getLogger().severe("Could not restore a container item after refused delivery at "
-                                + location + ". Manual recovery is required.");
-                    }
-                });
+                if (!controller.restore(taken[0])) {
+                    Bukkit.getLogger().severe("Could not restore a container item after refused delivery at "
+                            + location + ". Manual recovery is required.");
+                }
                 return InteractionResult.SUCCESS_AND_CANCEL;
             }
+            controller.confirm(taken[0]);
             player.sendMessage(AddonLang.get("fdaddon.example_container_taken"));
             return InteractionResult.SUCCESS_AND_CANCEL;
         }

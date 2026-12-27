@@ -64,11 +64,20 @@ public final class StoredContents {
 
     /** Removes one item from the highest non-empty slot; null when the container is empty. */
     public synchronized ItemStack takeOne() {
+        Withdrawal withdrawal = withdraw();
+        return withdrawal == null ? null : withdrawal.item();
+    }
+
+    /** The source stack is kept separate from the item passed to the delivery handler. */
+    public record Withdrawal(int slot, ItemStack original, ItemStack item) { }
+
+    public synchronized Withdrawal withdraw() {
         for (int index = slots.length - 1; index >= 0; index--) {
             ItemStack stack = slots[index];
             if (isEmpty(stack)) {
                 continue;
             }
+            ItemStack original = stack.clone();
             ItemStack one = stack.clone();
             one.setAmount(1);
             if (stack.getAmount() <= 1) {
@@ -76,7 +85,7 @@ public final class StoredContents {
             } else {
                 stack.setAmount(stack.getAmount() - 1);
             }
-            return one;
+            return new Withdrawal(index, original, one);
         }
         return null;
     }

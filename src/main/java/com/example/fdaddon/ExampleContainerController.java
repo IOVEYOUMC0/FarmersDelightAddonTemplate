@@ -10,6 +10,7 @@ import net.momirealms.craftengine.core.block.entity.BlockEntityController;
 import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.core.world.BlockPos;
 import net.momirealms.craftengine.libraries.nbt.CompoundTag;
+import net.momirealms.craftengine.libraries.nbt.Tag;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.inventory.ItemStack;
@@ -18,6 +19,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.logging.Level;
 
 /**
@@ -31,8 +33,11 @@ public final class ExampleContainerController extends BlockEntityController {
     private static final String DATA_VERSION = "item_data_version";
 
     private final StoredContents contents = new StoredContents(SLOT_COUNT);
-    private final CompoundTag[] unreadable = new CompoundTag[SLOT_COUNT];
+    private final Tag[] unreadable = new Tag[SLOT_COUNT];
     private final int[] unreadableVersions = new int[SLOT_COUNT];
+    private StoredContents.Withdrawal lastWithdrawal;
+    private boolean delivering;
+    private boolean dropping;
 
     public ExampleContainerController(BlockEntity blockEntity) {
         super(blockEntity);
@@ -41,9 +46,10 @@ public final class ExampleContainerController extends BlockEntityController {
     /** Stores one item of the given stack; false when the container is full. */
     public boolean store(ItemStack stack) {
         synchronized (contents) {
-            if (java.util.Arrays.stream(unreadable).anyMatch(java.util.Objects::nonNull)) return false;
+            if (delivering || dropping || hasUnreadableSlot()) return false;
             boolean stored = contents.store(stack);
             if (stored) {
+                lastWithdrawal = null;
                 markChanged();
             }
             return stored;
@@ -52,22 +58,60 @@ public final class ExampleContainerController extends BlockEntityController {
 
     /** Removes one stored item; null when the container is empty. */
     public ItemStack takeOne() {
-        ItemStack taken = contents.takeOne();
-        if (taken != null) {
+        return withdraw(false);
+    }
+
+    /** Protects the source slot against reentrant interaction until the delivery receipt arrives. */
+    ItemStack reserveOne() {
+        return withdraw(true);
+    }
+
+    private ItemStack withdraw(boolean reserve) {
+        synchronized (contents) {
+            if (delivering || dropping) return null;
+            StoredContents.Withdrawal withdrawal = contents.withdraw();
+            if (withdrawal == null) return null;
+            lastWithdrawal = withdrawal;
+            delivering = reserve;
+            if (!reserve) markChanged();
+            return withdrawal.item();
+        }
+    }
+
+    void confirm(ItemStack item) {
+        synchronized (contents) {
+            if (!delivering || lastWithdrawal.item() != item) return;
+            lastWithdrawal = null;
+            delivering = false;
             markChanged();
         }
-        return taken;
     }
 
     public boolean restore(ItemStack item) {
-        if (item == null || item.isEmpty()) return true;
-        boolean restored = contents.store(item.clone());
-        if (restored) markChanged();
-        return restored;
+        synchronized (contents) {
+            boolean restored = lastWithdrawal != null && lastWithdrawal.item() == item
+                    && unreadable[lastWithdrawal.slot()] == null;
+            if (restored) {
+                contents.set(lastWithdrawal.slot(), lastWithdrawal.original());
+                lastWithdrawal = null;
+                delivering = false;
+            }
+            if (restored) markChanged();
+            return restored;
+        }
     }
 
     public boolean isEmpty() {
-        return contents.isEmpty();
+        synchronized (contents) {
+            return !delivering && !hasUnreadableSlot() && contents.isEmpty();
+        }
+    }
+
+    private boolean hasUnreadableSlot() {
+        for (Tag tag : unreadable) {
+            if (tag != null) return true;
+        }
+        return false;
     }
 
     /**
@@ -80,11 +124,18 @@ public final class ExampleContainerController extends BlockEntityController {
             return false;
         }
         synchronized (contents) {
-            StoredContents.DropResult result = contents.dropAllWithResult(world, centre(world));
-            if (result.changed()) {
-                markChanged();
+            if (delivering || dropping) return false;
+            lastWithdrawal = null;
+            dropping = true;
+            try {
+                StoredContents.DropResult result = contents.dropAllWithResult(world, centre(world));
+                if (result.changed()) {
+                    markChanged();
+                }
+                return result.allDelivered() && !hasUnreadableSlot();
+            } finally {
+                dropping = false;
             }
-            return result.allDelivered() && java.util.Arrays.stream(unreadable).allMatch(java.util.Objects::isNull);
         }
     }
 
@@ -103,6 +154,10 @@ public final class ExampleContainerController extends BlockEntityController {
     }
 
     void saveContents(CompoundTag data, int currentVersion) {
+        saveContents(data, currentVersion, stack -> ItemStackUtils.saveBukkitItemAsTag(stack));
+    }
+
+    void saveContents(CompoundTag data, int currentVersion, Function<ItemStack, CompoundTag> encoder) {
         synchronized (contents) {
             data.putInt(DATA_VERSION, currentVersion);
             for (int slot = 0; slot < SLOT_COUNT; slot++) {
@@ -111,14 +166,16 @@ public final class ExampleContainerController extends BlockEntityController {
                     data.putInt(DATA_VERSION + "_" + slot, unreadableVersions[slot]);
                     continue;
                 }
-                ItemStack stack = contents.get(slot);
+                ItemStack stack = delivering && lastWithdrawal.slot() == slot
+                        ? lastWithdrawal.original().clone() : contents.get(slot);
                 if (stack == null) {
                     continue;
                 }
-                CompoundTag itemTag = ItemStackUtils.saveBukkitItemAsTag(stack);
-                if (itemTag != null) {
-                    data.put(SLOT_KEY + slot, itemTag);
+                CompoundTag itemTag = encoder.apply(stack);
+                if (itemTag == null || itemTag.isEmpty()) {
+                    throw new IllegalStateException("Could not serialize container slot " + slot);
                 }
+                data.put(SLOT_KEY + slot, itemTag);
             }
         }
     }
@@ -130,25 +187,27 @@ public final class ExampleContainerController extends BlockEntityController {
 
     void loadContents(CompoundTag data, int currentVersion, BiFunction<CompoundTag, Integer, ItemStack> decoder) {
         synchronized (contents) {
+            if (delivering || dropping) throw new IllegalStateException("Cannot replace a container during delivery");
+            lastWithdrawal = null;
             for (int slot = 0; slot < SLOT_COUNT; slot++) {
                 unreadable[slot] = null;
                 contents.set(slot, null);
-                CompoundTag itemTag = data.getCompound(SLOT_KEY + slot);
-                if (itemTag == null || itemTag.isEmpty()) {
-                    continue;
-                }
+                Tag raw = data.get(SLOT_KEY + slot);
+                if (raw == null) continue;
                 int version = data.getInt(DATA_VERSION + "_" + slot,
                         data.getInt(DATA_VERSION, currentVersion));
-                try {
-                    ItemStack stack = decoder.apply(itemTag.copy(), version);
-                    if (stack != null && !stack.isEmpty()) {
-                        contents.set(slot, stack);
-                        continue;
+                if (raw instanceof CompoundTag itemTag && !itemTag.isEmpty()) {
+                    try {
+                        ItemStack stack = decoder.apply(itemTag.copy(), version);
+                        if (stack != null && !stack.isEmpty()) {
+                            contents.set(slot, stack);
+                            continue;
+                        }
+                    } catch (RuntimeException | LinkageError failure) {
+                        // Preserve the original payload for a future load.
                     }
-                } catch (RuntimeException | LinkageError failure) {
-                    // Preserve the original payload for a future load.
                 }
-                unreadable[slot] = itemTag.copy();
+                unreadable[slot] = raw.copy();
                 unreadableVersions[slot] = version;
             }
         }
@@ -190,7 +249,7 @@ public final class ExampleContainerController extends BlockEntityController {
     }
 
     private void markChanged() {
-        if (this.blockEntity.world != null) {
+        if (this.blockEntity != null && this.blockEntity.world != null) {
             this.blockEntity.world.blockEntityChanged(this.blockEntity.pos);
         }
     }

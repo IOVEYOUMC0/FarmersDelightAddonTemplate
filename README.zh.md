@@ -420,13 +420,14 @@ boolean has = FarmersDelightKnifeDrops.hasRule("cow");      // 来自任意来�
    [`ExampleContainerBehavior`](src/main/java/com/example/fdaddon/ExampleContainerBehavior.java)、
    [`ExampleContainerController`](src/main/java/com/example/fdaddon/ExampleContainerController.java) 与
    [`ExampleContainerBreakListener`](src/main/java/com/example/fdaddon/listener/ExampleContainerBreakListener.java)：
-   两个物品槽通过 `ItemStackUtils` 持久化；手持物品右键存入一个，空手右键取回一个。它演示了完整的掉落契约：
-   破坏监听器让控制器先掉落，生成被拒时取消破坏；`onRemove()`（爆炸、其它插件替换方块）先尽量掉落，剩余内容写入
-   `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`。取物时直接调用 `ItemDelivery.tryGiveOrDrop`。若交付被拒，示例会放回物品、标记存储变更并跳过取物成功提示。可复用以下组件。
+   两个物品槽通过 `ItemStackUtils` 持久化。手持物品右键存入一个，空手右键取回一个。
+   破坏前先核对玩家和方块的区域归属及 `CONTAINER_FLAG` 权限。控制器缺失或掉落被拒时取消破坏。
+   空标签和格式异常的标签也会保留。爆炸或其他插件替换方块时，`onRemove()` 先尽量掉落，剩余内容写入
+   `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`。取物时先预留原槽，再调用 `ItemDelivery.tryGiveOrDrop`。若交付被拒，示例会在原槽恢复原有物品和数量，不可读槽的标签与版本保持不变。可复用以下组件。
    [`StoredContents`](src/main/java/com/example/fdaddon/util/StoredContents.java)（槽位 + 确认掉落）、
    [`DropSafety`](src/main/java/com/example/fdaddon/util/DropSafety.java)（校验生成）、
    [`DropRecoveryArchive`](src/main/java/com/example/fdaddon/util/DropRecoveryArchive.java)（压缩 NBT 归档）。
-   `StoredContentsTest` / `DropRecoveryArchiveTest` / `ExampleContainerWiringTest` 覆盖这些失败路径。
+   `StoredContentsTest`、`DropRecoveryArchiveTest`、`ExampleContainerPersistenceTest` 和 `ExampleContainerWiringTest` 覆盖这些失败路径。
 
 ## 调试工具 —— 接入 /fd debugtools
 

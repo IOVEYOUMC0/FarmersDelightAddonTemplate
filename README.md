@@ -521,16 +521,17 @@ compatibility; optional newer APIs need version checks and a fallback. Paper 1.2
    [`ExampleContainerController`](src/main/java/com/example/fdaddon/ExampleContainerController.java) and
    [`ExampleContainerBreakListener`](src/main/java/com/example/fdaddon/listener/ExampleContainerBreakListener.java):
    two item slots persisted through `ItemStackUtils`, right-click with an item to store one and with an empty
-   hand to take one back. It demonstrates the whole drop contract: the break listener asks the controller to
-   drop and cancels the break when a spawn is refused; `onRemove()` (explosion, another plugin replacing the
+   hand to take one back. The break listener checks both region owners and `CONTAINER_FLAG` before
+   dropping items. A missing controller or a refused drop cancels the break. `onRemove()` (explosion, another plugin replacing the
    block) drops what it can and writes the rest to
    `plugins/FDAddonTemplate/container-drop-recovery/*.nbt`. The example calls `ItemDelivery.tryGiveOrDrop`
-   directly when returning an item to a player. On refusal it puts the item back, marks the controller
-   changed and skips the success message. The reusable pieces are
+   directly when returning an item to a player. The controller reserves the original slot until delivery
+   is confirmed. On refusal it restores the original stack and count, even next to an unreadable slot.
+   Unreadable slots retain their data and original version, including empty or malformed tags. The reusable pieces are
    [`StoredContents`](src/main/java/com/example/fdaddon/util/StoredContents.java) (slots +
    confirmed drop), [`DropSafety`](src/main/java/com/example/fdaddon/util/DropSafety.java) (verified spawn) and
    [`DropRecoveryArchive`](src/main/java/com/example/fdaddon/util/DropRecoveryArchive.java) (compressed-NBT
-   archive). `StoredContentsTest` / `DropRecoveryArchiveTest` / `ExampleContainerWiringTest` cover the failure
+   archive). `StoredContentsTest`, `DropRecoveryArchiveTest`, `ExampleContainerPersistenceTest` and `ExampleContainerWiringTest` cover the failure
    paths.
 
 ## Building a full station

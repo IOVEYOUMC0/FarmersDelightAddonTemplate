@@ -20,9 +20,25 @@ class ExampleContainerWiringTest {
     void theBreakListenerCancelsWhenAControllerKeepsAStack() throws IOException {
         String listener = read("src/main/java/com/example/fdaddon/listener/ExampleContainerBreakListener.java");
         int drop = listener.indexOf("!container.dropContents()");
-        int cancel = listener.indexOf("event.setCancelled(true)");
+        int cancel = listener.indexOf("event.setCancelled(true)", drop);
         assertTrue(drop >= 0, "the listener has to ask the controller whether everything dropped");
         assertTrue(cancel > drop, "and cancel the break when it did not");
+        assertTrue(listener.contains("container == null || !container.dropContents()"));
+    }
+
+    @Test
+    void containerBreakChecksBothOwnersAndTheContainerFlagBeforeAccessingStorage() throws IOException {
+        String listener = read("src/main/java/com/example/fdaddon/listener/ExampleContainerBreakListener.java");
+        assertTrue(listener.contains("@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)"));
+        int player = listener.indexOf("!Bukkit.isOwnedByCurrentRegion(player)");
+        int block = listener.indexOf("!Bukkit.isOwnedByCurrentRegion(block.getLocation())");
+        int permission = listener.indexOf("!ProtectionCompat.canBreak(player, block, FDAddonTemplate.CONTAINER_FLAG)");
+        int veto = listener.indexOf("event.setCancelled(true)", permission);
+        int stop = listener.indexOf("return;", veto);
+        int lookup = listener.indexOf("CraftEngineBlockAccess.blockEntityController(");
+        int drop = listener.indexOf("!container.dropContents()");
+        assertTrue(player >= 0 && block > player && permission > block && veto > permission
+                && stop > veto && lookup > stop && drop > lookup);
     }
 
     @Test
