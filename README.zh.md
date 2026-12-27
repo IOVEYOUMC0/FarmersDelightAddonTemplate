@@ -70,15 +70,13 @@ FarmersDelight 现在**不做混淆**（整个插件就是一份开源构建）�
 加入 `discover-on-tags: ["c:crops/tomato"]`，再执行 `/fd reload`。更新版主插件首次安装时已包含该字段。
 其他配方可通过自己的 `discover-on-tags` 列表选择触发发现的标签。只写在 `ingredients` 下的标签继续用于加工匹配。
 
-**用本地 CE 快照编译。** 26.10 / 26.11 等快照没有发布到 Maven，可以改为直接指向本地 CraftEngine 插件 jar：
+**使用 CraftEngine 26.12 编译。** 默认编译目标为 26.9.1。在同级检出 FarmersDelight 后，可用下面的命令针对 26.12 正式版构建并执行附属自检。
 
 ```bash
-./gradlew build -PceJar=/path/to/craft-engine-paper-plugin-26.11-SNAPSHOT.jar
-# 如果该构建把重定位后的库放在插件目录外，再加上：
-#   -PceLibraries=/path/to/plugins/CraftEngine/libs
+./gradlew clean addonCheck -PceVersion=26.12
 ```
 
-该插件 jar 已包含 bukkit 与 core 类，因此会替代两个 Maven 依赖；普通构建仍可用 `-PceVersion` 选择 Maven 版本。在 FarmersDelight 工作区内构建时，该属性也会传给同级 FD 复合构建，因此还需要同时给 `-PceLibraries`（见上）。
+未发布构建可用 `-PceJar=/path/to/plugin.jar` 指向本地插件，用 `-PceLibraries=/path/to/plugins/CraftEngine/libs` 指向配套外部库。本地 JAR 可能还需要提供代理类。本次 26.12 校验使用 Maven 制品。
 
 ### 附属自检（addonCheck）
 
@@ -127,30 +125,22 @@ smoke 会在附属的 `build/addon-testkit-smoke/` 复制服务端/依赖并启�
 | `runAtLocation(loc, task)` / `runLaterAtLocation(loc, task, ticks)` / `runRepeating(task, delay, period)` | Folia 安全的调度（重复任务返回一个 `ApiTask`） |
 | `awardCraftingExperience(player, loc, result, baseExp, source)` | 按配置给予原版 / CE Leveler 经验 + ProfessionCookingExperienceEvent |
 
-参见[本次构建与 API 验证](docs/verification-template-2026-12-18.md)及[此前的 Paper 和 Folia 启动记录](docs/verification-template-2026-12-15.md)。
+参见[本次构建与 API 验证](docs/verification-template-2026-12-18.md)及[归档的此前 Paper 和 Folia 启动记录](docs/archive/verification-template-2026-12-15.md)。
 
 ### 版本与功能门控
 
-`isAvailable()` 回答“FarmersDelight 是否在运行”。`apiVersion()` / `hasFeature(String)` 回答“当前 FD 构建是否
-暴露了我编译时所依赖的那部分接口” —— 请以这两者门控，而不是以插件的版本号（api 版本跟踪面向附属的接口，
-插件版本跟踪内容）。`apiVersion()` 是单调递增的修订号，每次增量发布 +1、从不回退；接口从不删除，因此针对
-修订号 N 编译的附属能持续链接到之后的每个修订。`hasFeature(id)` 是对单个能力的直接探测（`"station-query"`、
-`"harvest-event"`、`"cook-start-event"`、`"buff-change-event"`、`"cooking-experience-location"`、
-`"knife-drop-rules"`、`"compat-util"`、`"recipes"`、`"item-displays"`、`"scheduler"`、`"buffs"`、
-`"debug-tools"`）；未知或 null 的 id 返回 `false`。
+`isAvailable()` 表示主插件是否正在运行。模板启动要求 API 修订号至少为 4，且同时提供 `compat-ce` 和 `item-delivery-receipts`。同一修订号也会增加能力，使用前请调用 `hasFeature(id)`。例如，按插件实例管理交易和刀具掉落需要 `owned-addon-registrations`，字体偏移和图标需要 `font-components`。
 
-在早于引入这两个方法的构建上，调用会抛 `NoSuchMethodError` —— 捕获它并当作修订 0。`FDAddonTemplate.onEnable()`
-里就是这个模式：
+主插件提供 `addon-descriptions` 时，`TemplateApiProbe.describe(this)` 为 `/fd version` 注册模板的启动要求。模板通过反射兼容独立构建锁定的旧 API。若编译用的 API 已提供附属描述注册接口，可在 `onEnable()` 中直接调用。
 
 ```java
-int apiVersion;
-try {
-    apiVersion = FarmersDelightApi.get().apiVersion();
-} catch (NoSuchMethodError pre) {
-    apiVersion = 0; // 尚无版本机制的旧 FD 构建
+if (FarmersDelightApi.get().hasFeature("addon-descriptions")) {
+    com.huidu.farmersdelight.api.addon.FarmersDelightAddons.register(
+            this, 4, java.util.Set.of("compat-ce", "item-delivery-receipts"));
 }
-boolean hasStationQuery = apiVersion >= 1 && FarmersDelightApi.get().hasFeature("station-query");
 ```
+
+描述只列出附属启动时必须满足的能力。插件实例停用时，主插件自动移除描述。旧构建缺少描述接口时，只要满足启动条件，模板仍能运行。
 
 辅助类 + 事件类（同样位于 `api.**` 之下）：
 
@@ -407,7 +397,8 @@ boolean has = FarmersDelightKnifeDrops.hasRule("cow");      // 来自任意来�
 
 ## CraftEngine YAML 约定（与 FarmersDelight 保持一致）
 
-- 像 FD 一样**按类型组织**：`items.yml`、`food_block.yml`、`blocks.yml`、`gui.yml`、`translations.yml`。
+- 像 FD 一样**按类型组织**：`items.yml`、`food_block.yml`、`blocks.yml`、`gui.yml`、`translations.yml`、`langs.yml`。
+- `langs.yml` 在 `lang#blocks` 下用 `block_name:<命名空间>:<id>` 声明 CE 客户端模组与 Jade 使用的方块名；每个方块都要与资源包语言 JSON 保持一致。
 - **只使用块状（block）风格** —— 不要使用内联的 `{ }` 流式映射。`item-name` / `model` 保持不加引号；仅在 YAML 必需时才加引号（以 `#` 开头的标签，或带有尾随空格时）。
 - **发布的配置中不要有注释**（本模板的注释仅用于教学）。FD 自身的配置是干净的。
 - CE 原生配方类型：`shaped`、`shapeless`、`smelting`、`smoking`、`blasting`、`campfire_cooking`、`stonecutting`。炖锅 / 切菜板配方**不是** CE 配方，但同样是包内 YAML：写进 `configuration/farmersdelight/cooking_pot_recipes.yml`（根键 `cooking_recipes`）与 `configuration/farmersdelight/cutting_board_recipes.yml`（根键 `cutting_recipes`），参见模板里的两个示例文件。CraftEngine 会把这些段落交给 FarmersDelight，因此无需附属代码、会出现在配方书中，并且以数据而非 Java 的方式维护。只有必须运行期决定的配方才使用 `FarmersDelightApi.registerCookingPotRecipe` / `registerCuttingBoardRecipeWithChances`。

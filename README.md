@@ -88,21 +88,18 @@ installs of the updated FarmersDelight include this field. Set a recipe's own
 `discover-on-tags` list to choose its pickup tags. A tag used only under `ingredients` still
 controls cooking without adding a pickup trigger.
 
-**Compiling against a CraftEngine snapshot.** 26.10 and 26.11 snapshots are not published to Maven, so point
-the build at a local CraftEngine plugin jar instead of the `ceVersion` artifacts:
+**Building against CraftEngine 26.12.** The default compile target is 26.9.1. To run the build and the addon checks against the 26.12 release, use the sibling FarmersDelight checkout and run
 
 ```bash
-./gradlew build -PceJar=/path/to/craft-engine-paper-plugin-26.11-SNAPSHOT.jar
-# plus this when that build keeps relocated libraries outside the jar:
-#   -PceLibraries=/path/to/plugins/CraftEngine/libs
+./gradlew clean addonCheck -PceVersion=26.12
 ```
 
-The plugin jar already contains the bukkit and core classes, so it replaces both Maven artifacts. `-PceVersion`
-still selects a Maven release for ordinary builds. Inside the FarmersDelight workspace the property also reaches
-the sibling FarmersDelight composite build, which needs `-PceLibraries` as well (as shown above).
+For an unpublished build, `-PceJar=/path/to/plugin.jar` selects the local CraftEngine jar.
+Use `-PceLibraries=/path/to/plugins/CraftEngine/libs` for the matching external libraries.
+A local jar may require additional proxy classes. The 26.12 check used Maven artifacts.
 
 See the [current build and API checks](docs/verification-template-2026-12-18.md) and the
-[earlier Paper and Folia startup checks](docs/verification-template-2026-12-15.md).
+[archived earlier Paper and Folia startup checks](docs/archive/verification-template-2026-12-15.md).
 
 ## `FarmersDelightApi` reference
 
@@ -111,7 +108,7 @@ Get the singleton with `FarmersDelightApi.get()`. **Guard every call with `isAva
 | Method | Purpose |
 |---|---|
 | `isAvailable()` / `isFolia()` | FD present+enabled / running on Folia |
-| `apiVersion()` / `hasFeature(String)` | version + feature gating (see [Versioning](#versioning--feature-gating)) |
+| `apiVersion()` / `hasFeature(String)` | version + feature gating (see [Versioning](#versioning-and-feature-gating)) |
 | `registerRecipeType(RecipeType)` / `unregisterRecipeType(id)` | add your recipes to FD's recipe book |
 | `recipeTypes()` / `recipeType(id)` | query registered types |
 | `registerCookingPotRecipe(id, ingredients, container, result, exp, cookTime, category)` | real cooking-pot recipe; survives `/fd reload` |
@@ -124,29 +121,27 @@ Get the singleton with `FarmersDelightApi.get()`. **Guard every call with `isAva
 | `runAtLocation(loc, task)` / `runLaterAtLocation(loc, task, ticks)` / `runRepeating(task, delay, period)` | Folia-safe scheduling (repeating returns an `ApiTask`) |
 | `awardCraftingExperience(player, loc, result, baseExp, source)` | Configured vanilla / CE Leveler XP + ProfessionCookingExperienceEvent |
 
-### Versioning & feature gating
+### Versioning and feature gating
 
-`isAvailable()` answers "is FarmersDelight running". `apiVersion()` / `hasFeature(String)` answer "does this
-FD build expose the surface I compiled against" — gate on these, not on the plugin's version string (the api
-version tracks the addon-facing surface; the plugin version tracks content). `apiVersion()` is a monotonic
-revision, bumped by +1 on every additive release and never decremented; nothing is ever removed, so an addon
-compiled against revision N keeps linking against every later revision. `hasFeature(id)` is the direct probe
-for a single capability (`"station-query"`, `"harvest-event"`, `"cook-start-event"`, `"buff-change-event"`,
-`"cooking-experience-location"`, `"knife-drop-rules"`, `"compat-util"`, `"recipes"`, `"item-displays"`,
-`"scheduler"`, `"buffs"`, `"debug-tools"`); an unknown/null id returns `false`.
+`isAvailable()` reports whether FarmersDelight is running. The template requires API revision 4 or later
+and both `compat-ce` and `item-delivery-receipts`. New capabilities can ship at the same revision.
+Check `hasFeature(id)` before using one, for example `owned-addon-registrations` for owner-scoped trades
+and knife drops, or `font-components` for font offsets and icons.
 
-On a build older than the one that introduced these methods the call throws `NoSuchMethodError` — catch it and
-treat it as revision 0. `FDAddonTemplate.onEnable()` shows the pattern:
+When `addon-descriptions` is available, `TemplateApiProbe.describe(this)` registers the template's startup
+requirements for `/fd version`. The probe uses reflection so the standalone build can compile against its
+older pinned API. An addon compiled against an API that exports the registry can call it directly in `onEnable()`.
 
 ```java
-int apiVersion;
-try {
-    apiVersion = FarmersDelightApi.get().apiVersion();
-} catch (NoSuchMethodError pre) {
-    apiVersion = 0; // pre-versioning FD build
+if (FarmersDelightApi.get().hasFeature("addon-descriptions")) {
+    com.huidu.farmersdelight.api.addon.FarmersDelightAddons.register(
+            this, 4, java.util.Set.of("compat-ce", "item-delivery-receipts"));
 }
-boolean hasStationQuery = apiVersion >= 1 && FarmersDelightApi.get().hasFeature("station-query");
 ```
+
+Declare only the capabilities your addon requires at startup. FarmersDelight removes the description
+when the plugin instance is disabled. An older build without this feature can still run the template
+if it meets the startup requirements.
 
 Helper + event classes (also under `api.**`):
 
@@ -464,7 +459,8 @@ item is silently dropped.
 
 ## CraftEngine YAML conventions (match FarmersDelight)
 
-- Organize **by type**, like FD: `items.yml`, `food_block.yml`, `blocks.yml`, `gui.yml`, `translations.yml`.
+- Organize **by type**, like FD: `items.yml`, `food_block.yml`, `blocks.yml`, `gui.yml`, `translations.yml`, `langs.yml`.
+- `langs.yml` declares `lang#blocks` / `block_name:<namespace>:<id>` names for the CE Client Mod and Jade; keep it in sync with the resource pack language JSON for every block.
 - **Block style only** — no inline `{ }` flow maps. Leave `item-name`/`model` unquoted; quote only when
   YAML requires it (a `#`-leading tag, or a trailing space).
 - **No comments in shipping configs** (this template comments for teaching). FD's own configs are clean.

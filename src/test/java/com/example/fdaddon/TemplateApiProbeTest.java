@@ -54,7 +54,7 @@ class TemplateApiProbeTest {
     }
 
     @Test
-    void theResolvedApiDeclaresBothRequiredFeatures() {
+    void theResolvedApiDeclaresAllRequiredFeatures() {
         // The compile-only JAR omits server internals that Class.getMethod resolves on the full plugin.
         FarmersDelightApi api = FarmersDelightApi.get();
         assertTrue(TemplateApiProbe.supportsRequiredFeatures(api.apiVersion(), api::hasFeature));
@@ -67,6 +67,6 @@ class TemplateApiProbeTest {
         assertFalse(TemplateApiProbe.supportsRequiredFeatures(4, Set.of("item-delivery-receipts")::contains));
         assertFalse(TemplateApiProbe.supportsRequiredFeatures(3, feature -> true));
         assertTrue(TemplateApiProbe.supportsRequiredFeatures(4,
-                Set.of("compat-ce", "item-delivery-receipts")::contains));
+                Set.of("compat-ce", "item-delivery-receipts", "owned-addon-registrations")::contains));
     }
 }

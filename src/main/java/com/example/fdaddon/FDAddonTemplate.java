@@ -104,7 +104,8 @@ public final class FDAddonTemplate extends JavaPlugin {
         // older than api revision 4 / compat-ce; probe first so the direct api.compat.ce references below never
         // throw NoClassDefFoundError before onEnable has a chance to disable cleanly.
         if (!TemplateApiProbe.supportsRequiredApi()) {
-            getLogger().warning("FarmersDelight api revision >= 4 with compat-ce and item-delivery-receipts is required; "
+            getLogger().warning("FarmersDelight api revision >= 4 with compat-ce, item-delivery-receipts, and "
+                    + "owned-addon-registrations is required; "
                     + "this addon will be disabled in onEnable.");
             return;
         }
@@ -165,7 +166,8 @@ public final class FDAddonTemplate extends JavaPlugin {
         // onLoad skipped all FD-dependent registration when the runtime API was too old. Disable cleanly here
         // before AddonLanguage/config bootstrap touch any api class that an old FD does not have.
         if (!TemplateApiProbe.supportsRequiredApi()) {
-            getLogger().severe("FarmersDelight api revision >= 4 with compat-ce and item-delivery-receipts is required; disabling this addon.");
+            getLogger().severe("FarmersDelight api revision >= 4 with compat-ce, item-delivery-receipts, and "
+                    + "owned-addon-registrations is required; disabling this addon.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -188,6 +190,9 @@ public final class FDAddonTemplate extends JavaPlugin {
             return;
         }
         // Count this addon's CraftEngine blocks in FarmersDelight's block-state usage report.
+        if (FarmersDelightApi.get().hasFeature("addon-descriptions")) {
+            TemplateApiProbe.describe(this);
+        }
         FarmersDelightApi.get().registerAddonBlockNamespace(NS);
 
         // Optional: register a composable FD recipe condition. Conditions are global in phase one;

@@ -1,0 +1,7 @@
+lang#blocks:
+  en_us:
+    block_name:fdaddon:example_block: Example Block
+    block_name:fdaddon:example_container: Example Container
+  zh_cn:
+    block_name:fdaddon:example_block: 示例方块
+    block_name:fdaddon:example_container: 示例容器

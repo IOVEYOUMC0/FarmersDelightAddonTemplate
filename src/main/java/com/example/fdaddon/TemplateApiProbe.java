@@ -2,7 +2,9 @@ package com.example.fdaddon;
 
 import com.huidu.farmersdelight.api.util.DebugToolExtension;
 import com.huidu.farmersdelight.api.util.DebugToolRegistry;
+import org.bukkit.plugin.Plugin;
 
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -30,9 +32,12 @@ final class TemplateApiProbe {
                     .invoke(api, "compat-ce");
             boolean deliveryReceipts = (Boolean) apiType.getMethod("hasFeature", String.class)
                     .invoke(api, "item-delivery-receipts");
+            boolean ownedRegistrations = (Boolean) apiType.getMethod("hasFeature", String.class)
+                    .invoke(api, "owned-addon-registrations");
             return supportsRequiredFeatures(revision, feature -> {
                 if (feature.equals("compat-ce")) return compatCe;
-                return feature.equals("item-delivery-receipts") && deliveryReceipts;
+                if (feature.equals("item-delivery-receipts")) return deliveryReceipts;
+                return feature.equals("owned-addon-registrations") && ownedRegistrations;
             });
         } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             // Older FD: apiVersion does not exist yet, or the class is absent entirely.
@@ -42,7 +47,19 @@ final class TemplateApiProbe {
 
     static boolean supportsRequiredFeatures(int revision, Predicate<String> hasFeature) {
         return revision >= 4 && hasFeature.test("compat-ce")
-                && hasFeature.test("item-delivery-receipts");
+                && hasFeature.test("item-delivery-receipts")
+                && hasFeature.test("owned-addon-registrations");
+    }
+
+    static void describe(Plugin owner) {
+        try {
+            Class.forName("com.huidu.farmersdelight.api.addon.FarmersDelightAddons")
+                    .getMethod("register", Plugin.class, int.class, Set.class)
+                    .invoke(null, owner, 4, Set.of("compat-ce", "item-delivery-receipts",
+                            "owned-addon-registrations"));
+        } catch (ReflectiveOperationException | LinkageError unavailable) {
+            owner.getLogger().fine("Optional addon description unavailable: " + unavailable);
+        }
     }
 
     static boolean registerDebugExtension(DebugToolExtension extension) {
